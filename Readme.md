@@ -55,8 +55,8 @@ cobran por Bizum**.
 
 **La idea en una frase:** el CSV es la base de datos; los scripts la llenan, el panel la trabaja.
 
-- **Buscar** (`script.py`): pregunta a Google Places por un sector en una ciudad
-  ("taller mecánico en Murcia"), se queda solo con los negocios **sin web propia** y los añade al
+- **Buscar** (`script.py`): pregunta a Google Places por un sector en un municipio cercano
+  ("fontanero en Molina de Segura"), se queda solo con los negocios **sin web propia** y los añade al
   CSV sin duplicados.
 - **Enriquecer** (`enrich_emails.py`): para cada lead busca su email y sus redes sociales.
 - **Puntuar**: cada lead recibe una **puntuación de oportunidad de 0 a 100** (Alta ≥ 70,
@@ -150,7 +150,7 @@ cp .env.example .env
 
 | Variable | Para qué | Dónde conseguirla |
 | -------- | -------- | ----------------- |
-| `GOOGLE_PLACES_API_KEY` | Buscar negocios (`script.py`) | Google Cloud Console → Credenciales |
+| `GOOGLE_PLACES_API_KEY` | Buscar negocios (`script.py`) | Google Cloud Console → Credenciales. Activa **Places API (New)** en la Biblioteca |
 | `SCRAPEDO_TOKEN` | Buscar emails y redes (`enrich_emails.py`) | scrape.do |
 | `GROQ_API_KEY` | Guiones, maquetas y mensajes con IA | console.groq.com → API Keys |
 | `GMAIL_USER`, `GMAIL_PASSWORD` | Enviar emails | Google → Seguridad → Contraseñas de aplicación |
@@ -214,18 +214,23 @@ source ../backend/.venv/bin/activate
 
 ```bash
 cd app/scraper-python
-python script.py          # una búsqueda nueva
-python script.py --cola   # termina de revisar lo que quedó pendiente (no gasta búsqueda)
+python script.py              # una búsqueda nueva
+python script.py --metricas   # qué sectores y zonas dan más leads (no gasta búsqueda)
 ```
 
-- Cada ejecución elige al azar un **sector** (reformas, taller mecánico, fisioterapia; talleres y
-  fisios salen el doble porque dan más negocios sin web) y una de 30 **ciudades** grandes, sin
-  repetir combinaciones ya hechas.
-- Límite de **10 búsquedas al día** (`LIMITE_DIARIO` en `script.py`) para no salirte de la
-  capa gratuita de Google.
-- Si la API falla a mitad, lo encontrado se guarda y el resto queda en cola para `--cola`.
-- Sectores y ciudades se cambian en `TIPOS_NEGOCIO`, `PESOS` y `CIUDADES` de `script.py`.
-- Hoy rinde ~1,2 leads por búsqueda. Cómo mejorarlo está en la [sección 11](#11-plan-de-mejora-de-la-captación-de-leads).
+- Cada ejecución elige al azar un **sector** (reformas, taller, fisioterapia y oficios como
+  electricista, fontanero, cerrajero, peluquería, estética, autoescuela…; talleres y fisios salen
+  el doble) y un **municipio o barrio de Murcia** al que se puede ir en coche, sin repetir
+  combinaciones ya hechas.
+- Usa **Places API (New)**: cada búsqueda revisa hasta **60 negocios en 3 peticiones**, porque la
+  propia búsqueda ya trae teléfono, web, reseñas y horario (antes eran 20 negocios y 21 peticiones).
+- Límite de **10 búsquedas al día** (`LIMITE_DIARIO` en `script.py`): unas 900 peticiones al mes,
+  dentro del cupo gratis de Google. Compruébalo en Cloud Console → Facturación → Informes.
+- Si falla la página 2 o 3, se guarda lo de las anteriores. Si falla la primera, la búsqueda no
+  cuenta como hecha.
+- Cada búsqueda guarda sus números (revisados, sin web, con móvil, nuevos) en `search_state.json`.
+  Con 2–3 semanas de datos, mira `--metricas` y sube en `PESOS` los sectores que más rinden.
+- Sectores y zonas se cambian en `TIPOS_NEGOCIO`, `PESOS` y `ZONAS` de `script.py`.
 
 ### Paso 2 · Enriquecer con email y redes
 
@@ -707,7 +712,7 @@ Places no está agotado, se está usando mal.
 
 | Fase | Cuándo | Qué |
 | ---- | ------ | --- |
-| **1** | Esta semana | **Places API (New)** con 3 páginas (hasta 60 negocios y 1–3 peticiones por búsqueda) · **municipios y barrios cercanos** de Murcia en vez de las 30 ciudades grandes · **más sectores de oficios** (electricista, fontanero, cerrajero, carpintería, pintor, peluquería, estética, autoescuela…) · **medir cuántos leads da cada búsqueda** para ajustar `PESOS` |
+| **1** | ✅ Hecha (15-nov) | **Places API (New)** con 3 páginas (hasta 60 negocios y 1–3 peticiones por búsqueda) · **municipios y barrios cercanos** de Murcia en vez de las 30 ciudades grandes · **más sectores de oficios** (electricista, fontanero, cerrajero, carpintería, pintor, peluquería, estética, autoescuela…) · **medir cuántos leads da cada búsqueda** para ajustar `PESOS` |
 | **2** | Diciembre | Columna **`Fuente`** en el CSV · **duplicados por teléfono** entre fuentes · **Páginas Amarillas** como segunda fuente · **"Añadir lead" a mano** en el panel (Milanuncios, negocios que ves por la calle) |
 | **3** | Enero | **BORME**: constituciones en Murcia y Alicante desde los datos abiertos del BOE, cruzadas con Places para sacar el teléfono · valorar **SQLite** si hay miles de leads |
 

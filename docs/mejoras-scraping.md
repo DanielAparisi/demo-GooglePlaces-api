@@ -117,7 +117,7 @@ quien lo hace.
 
 ## 3. El plan que yo seguiría
 
-### Fase 1 · Esta semana (antes de finales de noviembre)
+### Fase 1 · ✅ Hecha el 15-nov-2026 (`script.py`, `python script.py --metricas`)
 
 #### 3.1 Pasar a Places API (New) con paginación
 
