@@ -841,3 +841,5 @@ Lo que separa el escenario conservador del realista no es la suerte, son estos h
 
 Antes de facturar de forma habitual, habla con una gestoría: alta de autónomo, IVA, IRPF y si te
 compensa la tarifa plana mientras estudias.
+
+[![Architecture diagram](https://gitdiagram.com/diagram-badge.svg)](https://gitdiagram.com/danielaparisi/demo-googleplaces-api?utm_source=readme&utm_medium=badge)
