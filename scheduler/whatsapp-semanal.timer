@@ -1,0 +1,12 @@
+[Unit]
+Description=WhatsApp semanal (lunes a viernes, 10:00)
+
+[Timer]
+# El lunes envía los 10. Si falló o el PC estaba apagado, el resto de días laborables
+# completa lo que falte (el script no pasa nunca de 10 por semana).
+OnCalendar=Mon..Fri 10:00
+# Si el PC estaba apagado a las 10:00, lo lanza al encenderlo
+Persistent=true
+
+[Install]
+WantedBy=timers.target

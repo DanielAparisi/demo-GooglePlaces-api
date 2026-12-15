@@ -1,0 +1,9 @@
+[Unit]
+Description=WhatsApp semanal: completa los 10 mensajes de la semana
+
+[Service]
+Type=oneshot
+WorkingDirectory=@RAIZ@
+ExecStart=@NODE@ app/whatsApp_node/send_whatsapp.js --semanal
+# El navegador de whatsapp-web.js puede tardar; un lote son unos 15 min
+TimeoutStartSec=45min

@@ -3,6 +3,7 @@
 //   node send_whatsapp.js                   → todos los pendientes
 //   node send_whatsapp.js --selected-only   → solo los marcados en el panel
 //   node send_whatsapp.js --dry-run         → redacta y muestra los mensajes, no conecta ni envía
+//   node send_whatsapp.js --semanal         → completa los 10 mensajes de la semana (ver scheduler/)
 //
 // Nunca escribe dos veces al mismo número (log), ni a quien ha pedido la baja (bajas.txt).
 // Si en QR_TIMEOUT_MS nadie vincula la cuenta, o WhatsApp se desconecta, el proceso
@@ -14,6 +15,7 @@ const { cargarEnv } = require('./lib/ficheros');
 const { esMovil, numeroCanonico } = require('./lib/dominio');
 const { LogEnvios, cargarBajas, leerCSV, seleccionarPendientes } = require('./lib/envios');
 const { redactar } = require('./lib/mensaje');
+const semanal = require('./lib/semanal');
 
 const DELAY_MS = 8000;
 const QR_TIMEOUT_MS = 3 * 60 * 1000;
@@ -78,7 +80,8 @@ async function enviarTodos(client, log, envios) {
     }
 }
 
-function conectarYEnviar(log, envios) {
+// `ejecutar(client)` hace los envíos una vez conectado; `alFallar(motivo)` avisa si no se llega a conectar.
+function conectar(ejecutar, alFallar = () => {}) {
     // Import aquí: arranca Chromium y no hace falta en --dry-run
     const { Client, LocalAuth } = require('whatsapp-web.js');
     const qrcode = require('qrcode-terminal');
@@ -90,6 +93,7 @@ function conectarYEnviar(log, envios) {
         clearTimeout(limiteQR);
         borrarQR();
         if (motivo) console.error(motivo);
+        if (codigo !== 0) alFallar(motivo);
         try { await client.destroy(); } catch { /* ya cerrado */ }
         process.exit(codigo);
     };
@@ -110,8 +114,11 @@ function conectarYEnviar(log, envios) {
         clearTimeout(limiteQR);
         borrarQR(); // ya no sirve: que el panel no siga mostrándolo
         console.log('✅ WhatsApp conectado. Iniciando envíos...\n');
-        await enviarTodos(client, log, envios);
-        console.log(`\nCompletado. ${log.resumen()}`);
+        try {
+            await ejecutar(client);
+        } catch (err) {
+            return terminar(1, `❌ ${err.message}`);
+        }
         await terminar(0);
     });
 
@@ -124,9 +131,67 @@ function conectarYEnviar(log, envios) {
     client.initialize();
 }
 
+function conectarYEnviar(log, envios) {
+    conectar(async (client) => {
+        await enviarTodos(client, log, envios);
+        console.log(`\nCompletado. ${log.resumen()}`);
+    });
+}
+
+// Lote semanal: hasta OBJETIVO_SEMANAL mensajes esta semana, a negocios distintos.
+async function prepararSemana(dryRun) {
+    const log = new LogEnvios(rutas.LOG_FILE);
+    const hechos = semanal.enviadosEstaSemana(log);
+    const objetivo = semanal.OBJETIVO_SEMANAL - hechos;
+    console.log(`Esta semana: ${hechos}/${semanal.OBJETIVO_SEMANAL} enviados.`);
+    if (objetivo <= 0) {
+        console.log('Cupo semanal completo: no hay nada que enviar.');
+        return null;
+    }
+    const candidatos = semanal.ordenarCandidatos(seleccionarPendientes(leerCSV(rutas.CSV_FILE), {
+        enviados: log.numerosEnviados(),
+        bajas: cargarBajas(rutas.BAJAS_FILE),
+        soloSeleccionados: false,
+    }));
+    console.log(`Candidatos con móvil sin contactar: ${candidatos.length}`);
+    if (candidatos.length < objetivo && !dryRun) {
+        semanal.avisar('Quedan pocos leads', `Solo ${candidatos.length} candidatos para los ${objetivo} mensajes que faltan esta semana. Busca más leads.`);
+    }
+    return { log, objetivo, candidatos };
+}
+
+async function mainSemanal(dryRun) {
+    const plan = await prepararSemana(dryRun);
+    if (!plan) return 0;
+    const { log, objetivo, candidatos } = plan;
+
+    if (dryRun) {
+        for (const fila of candidatos.slice(0, objetivo)) {
+            console.log(`── ${fila['Nombre del negocio']} (${fila['Teléfono']})\n${await redactar(fila)}\n`);
+        }
+        console.log('Modo --dry-run: no se ha enviado nada.');
+        return 0;
+    }
+
+    const falloAviso = (motivo) => {
+        semanal.guardarEstado(rutas.ESTADO_FILE, { ok: false, motivo });
+        semanal.avisar('WhatsApp semanal NO enviado', `${motivo} Abre el panel o lanza el envío a mano; mañana se reintenta.`);
+    };
+    conectar(async (client) => {
+        const { enviados, fallidos } = await semanal.enviarLote({ client, log, candidatos, objetivo, redactar });
+        const total = semanal.enviadosEstaSemana(log);
+        console.log(`\nLote terminado: ${enviados} enviados, ${fallidos} fallidos. Semana: ${total}/${semanal.OBJETIVO_SEMANAL}.`);
+        const completo = total >= semanal.OBJETIVO_SEMANAL;
+        semanal.guardarEstado(rutas.ESTADO_FILE, { ok: completo, enviados, fallidos, semana: total });
+        if (!completo) semanal.avisar('WhatsApp semanal incompleto', `Van ${total}/${semanal.OBJETIVO_SEMANAL}: faltan leads con WhatsApp. Busca más.`);
+    }, falloAviso);
+    return null;
+}
+
 async function main(argv = process.argv.slice(2)) {
     cargarEnv(rutas.ENV_FILE);
     const args = { soloSeleccionados: argv.includes('--selected-only'), dryRun: argv.includes('--dry-run') };
+    if (argv.includes('--semanal')) return mainSemanal(args.dryRun);
 
     const { log, envios } = await prepararEnvios(args);
     if (envios.length === 0) {

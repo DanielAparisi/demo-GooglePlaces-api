@@ -346,6 +346,28 @@ python calibrar.py --reset    # vuelve a los pesos de partida
 
 Los pesos se guardan en `pesos_oportunidad.json` y el panel los usa al momento.
 
+### Envío semanal automático de WhatsApp (10 negocios cada lunes)
+
+`node app/whatsApp_node/send_whatsapp.js --semanal` completa **10 mensajes por semana** (lunes a
+domingo) a 10 negocios distintos: móviles sin contactar, sin baja, sin la columna *Llamada*
+rellena, y con prioridad para los que tienen maqueta, guion y sectores de venta. Pausa aleatoria
+de 40–90 s entre mensajes. Si un número no tiene WhatsApp se salta al siguiente candidato.
+
+Es idempotente: nunca pasa de 10 por semana, así que se puede lanzar cada día laborable.
+
+```bash
+./scheduler/instalar.sh            # temporizador systemd de usuario: lunes a viernes, 10:00
+./scheduler/instalar.sh --quitar   # desinstalar
+node app/whatsApp_node/send_whatsapp.js --semanal --dry-run   # ver a quién escribiría
+cat .logs/semanal-estado.json      # resultado de la última ejecución
+```
+
+Para que no falle "sin falta":
+- Si el PC estaba apagado el lunes a las 10:00, el temporizador (`Persistent=true`) lanza el envío al encenderlo.
+- Si algo falla (WhatsApp sin vincular, desconexión), avisa con una notificación de escritorio y el día siguiente lo reintenta.
+- Si quedan menos candidatos que mensajes pendientes, también avisa: **hacen falta ≥10 leads nuevos con móvil cada semana**.
+- Requiere WhatsApp vinculado (se hace una vez desde el panel) y el PC encendido.
+
 ### Rutina recomendada
 
 | Cuándo | Qué |
