@@ -31,3 +31,10 @@ def test_limpiar_dato_coincide_con_node(sucio, limpio):
 def test_nombre_comercial():
     assert nombre_comercial('REFORMAS DE LEVANTE - Reformas en Cartagena') == 'Reformas De Levante'
     assert nombre_comercial('Taller Pepe - Mecánica') == 'Taller Pepe'
+
+
+def test_telefono_canonico_unifica_formatos():
+    from comun.dominio import telefono_canonico
+    for t in ('612 345 678', '+34612345678', '34612345678', '612-34-56-78', '(612) 345678'):
+        assert telefono_canonico(t) == '34612345678', t
+    assert telefono_canonico('') == '' and telefono_canonico(None) == ''

@@ -1,3 +1,5 @@
+import pytest
+
 def test_listar_devuelve_los_mas_recientes_primero_con_campos_calculados(env):
     leads = env.client.get('/api/leads').json()
 
@@ -95,3 +97,55 @@ def test_status_tolera_un_log_a_medio_escribir(env):
     (env.root / 'email_log.json').write_text('{"enviados": [', encoding='utf-8')
 
     assert env.client.get('/api/status').json()['emails_enviados'] == 0
+
+
+# ── Alta manual ───────────────────────────────────────────────────────────────
+
+NUEVO = {'nombre': 'Fontanería Ruiz', 'telefono': '655 11 22 33', 'ciudad': 'Molina de Segura',
+         'sector': 'Fontanería', 'fuente': 'milanuncios', 'nota': 'Anuncio destacado'}
+
+
+def test_alta_manual_crea_el_lead_al_final_con_fuente_y_nota(env):
+    r = env.client.post('/api/leads', json=NUEVO)
+
+    assert r.status_code == 201 and r.json()['id'] == 3
+    fila = env.csv.loc[3]
+    assert fila['Nombre del negocio'] == 'Fontanería Ruiz' and fila['Fuente'] == 'milanuncios'
+    assert fila['Tipo teléfono'] == 'Móvil' and fila['selected'] == 'False' and fila['Nota'] == 'Anuncio destacado'
+    assert fila['Ubicación'] == 'Molina de Segura, España'
+    assert len(env.csv) == 4, 'los existentes no se mueven'
+
+    lead = next(l for l in env.client.get('/api/leads').json() if l['id'] == 3)
+    assert lead['Fuente'] == 'milanuncios'
+    assert next(l for l in env.client.get('/api/leads').json() if l['id'] == 0)['Fuente'] == 'google'
+
+
+def test_alta_manual_rechaza_un_telefono_repetido_aunque_este_escrito_distinto(env):
+    r = env.client.post('/api/leads', json={**NUEVO, 'telefono': '+34 612345678'})   # el de REFORMAS LEVANTE
+
+    assert r.status_code == 409 and 'REFORMAS LEVANTE' in r.json()['detail']
+    assert len(env.csv) == 3
+
+
+def test_dos_altas_seguidas_con_el_mismo_numero_solo_crean_una(env):
+    assert env.client.post('/api/leads', json=NUEVO).status_code == 201
+    assert env.client.post('/api/leads', json={**NUEVO, 'nombre': 'Otro nombre'}).status_code == 409
+
+
+@pytest.mark.parametrize('cambio, texto', [
+    ({'nombre': '  '}, 'nombre'), ({'ciudad': ''}, 'ciudad'), ({'telefono': '12345'}, 'teléfono'),
+    ({'telefono': '+44 7911 123456'}, 'teléfono'), ({'email': 'no-es-email'}, 'email'), ({'fuente': 'hackeo'}, 'Fuente'),
+])
+def test_alta_manual_valida_los_datos(env, cambio, texto):
+    r = env.client.post('/api/leads', json={**NUEVO, **cambio})
+
+    assert r.status_code == 400 and texto.lower() in r.json()['detail'].lower()
+    assert len(env.csv) == 3
+
+
+def test_alta_manual_funciona_con_un_csv_antiguo_sin_columnas_nuevas(env):
+    df = env.csv.drop(columns=['Maqueta', 'Llamada'])
+    df.to_csv(env.root / 'Leads Google Maps.csv', index=False, encoding='utf-8-sig')
+
+    assert env.client.post('/api/leads', json=NUEVO).status_code == 201
+    assert 'Fuente' in env.csv.columns

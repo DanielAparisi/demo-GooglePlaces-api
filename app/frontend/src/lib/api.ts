@@ -6,6 +6,7 @@ import type {
   LaunchResult,
   LlamadaEstado,
   ModeloOportunidad,
+  NuevoLead,
   RawLead,
 } from '../types/lead';
 import type { Pedido, ResultadoLista, ResumenListas } from '../types/lista';
@@ -34,6 +35,8 @@ const json = (method: string, body: unknown): RequestInit => ({
 export const api = {
   getLeads: () => request<RawLead[]>('/api/leads'),
   getStatus: () => request<ApiStatus>('/api/status'),
+
+  crearLead: (lead: NuevoLead) => request<{ id: number }>('/api/leads', json('POST', lead)),
 
   setSelection: (ids: number[], selected: boolean) =>
     request('/api/leads/select', json('PATCH', { ids, selected })),

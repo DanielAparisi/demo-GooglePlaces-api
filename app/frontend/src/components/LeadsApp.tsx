@@ -14,6 +14,7 @@ import { LeadDrawer } from './leads/LeadDrawer';
 import { EmptyState, ErrorState, LoadingState } from './leads/LeadsStates';
 import { LeadsTable } from './leads/LeadsTable';
 import { Pagination } from './leads/Pagination';
+import { AddLeadModal } from './modals/AddLeadModal';
 import { QrModal } from './modals/QrModal';
 import { ModelPanel } from './stats/ModelPanel';
 import { StatsStrip } from './stats/StatsStrip';
@@ -23,12 +24,13 @@ import { Toast } from './ui/Toast';
 /** Raíz de la isla React: compone hooks de datos y componentes de presentación. */
 export default function LeadsApp() {
   const { toast, notify } = useToast();
-  const { leads, loading, error, reload, setSelected, selectAll, marcarLlamada, generar } = useLeads(notify);
+  const { leads, loading, error, reload, setSelected, selectAll, marcarLlamada, generar, crear } = useLeads(notify);
   const { connected, status } = useApiStatus();
   const view = useLeadsView(leads);
   const modelo = useModelo(leads, notify, reload);
 
   const [qrOpen, setQrOpen] = useState(false);
+  const [addOpen, setAddOpen] = useState(false);
   const [openId, setOpenId] = useState<number | null>(null);
 
   const counts = useMemo(() => countLeads(leads), [leads]);
@@ -37,6 +39,8 @@ export default function LeadsApp() {
 
   const openQr = useCallback(() => setQrOpen(true), []);
   const closeQr = useCallback(() => setQrOpen(false), []);
+  const openAdd = useCallback(() => setAddOpen(true), []);
+  const closeAdd = useCallback(() => setAddOpen(false), []);
   const closeDrawer = useCallback(() => setOpenId(null), []);
 
   const toggleOne = useCallback((id: number, selected: boolean) => void setSelected([id], selected), [setSelected]);
@@ -54,7 +58,7 @@ export default function LeadsApp() {
 
   return (
     <>
-      <AppHeader query={view.query} onQueryChange={view.setQuery} apiConnected={connected} onOpenQr={openQr} />
+      <AppHeader query={view.query} onQueryChange={view.setQuery} apiConnected={connected} onOpenQr={openQr} onAddLead={openAdd} />
 
       <main className="mx-auto max-w-7xl space-y-6 px-4 pb-32 pt-6 sm:px-6">
         <div>
@@ -122,6 +126,7 @@ export default function LeadsApp() {
       <BulkActionBar counts={counts} notify={notify} onClear={() => void selectAll(false)} onWhatsappLaunched={openQr} />
       <LeadDrawer lead={openLead} onClose={closeDrawer} onGenerate={generar} onMarkCall={(id, e) => void marcarLlamada(id, e)} />
       <QrModal open={qrOpen} onClose={closeQr} />
+      <AddLeadModal open={addOpen} onClose={closeAdd} onCreate={crear} />
       <Toast toast={toast} />
     </>
   );

@@ -32,7 +32,7 @@ CAMPOS = ','.join(f'places.{c}' for c in (
     'userRatingCount', 'businessStatus', 'regularOpeningHours', 'photos',
 )) + ',nextPageToken'
 COLUMNAS = ['Nombre del negocio', 'Email', 'Categoría', 'Ubicación', 'Teléfono', 'Tipo teléfono',
-            'Web actual', 'Reseñas', 'Valoración', 'Horario', 'Fotos', 'Estado negocio']
+            'Web actual', 'Reseñas', 'Valoración', 'Horario', 'Fotos', 'Estado negocio', 'Fuente']
 
 # Búsqueda en Google Maps → categoría con la que se guarda el lead. Google suele
 # devolver tipos genéricos ("establishment"), así que el sector buscado es más fiable.
@@ -182,6 +182,7 @@ def fila_lead(negocio, categoria):
         'Horario': str(bool(negocio.get('regularOpeningHours'))),
         'Fotos': str(len(negocio.get('photos') or [])),
         'Estado negocio': negocio.get('businessStatus', ''),
+        'Fuente': 'google',
     }
 
 

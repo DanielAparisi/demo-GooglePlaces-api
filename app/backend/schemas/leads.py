@@ -12,3 +12,14 @@ class SelectAllRequest(BaseModel):
 
 class LlamadaRequest(BaseModel):
     estado: str
+
+
+class LeadNuevoRequest(BaseModel):
+    """Alta manual de un lead (Milanuncios, un negocio que ves por la calle…)."""
+    nombre: str
+    telefono: str
+    ciudad: str
+    sector: str = 'Negocio'
+    fuente: str = 'manual'
+    email: str = ''
+    nota: str = ''

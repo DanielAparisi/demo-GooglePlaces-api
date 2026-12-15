@@ -87,3 +87,16 @@ def test_localizar_usa_la_pista_y_si_no_busca(csv):
                                              ('False', False), ('', False), (None, False)])
 def test_esta_seleccionado(valor, esperado):
     assert leads_csv.esta_seleccionado(valor) is esperado
+
+
+def test_anadir_descarta_duplicados_por_telefono_aunque_cambie_el_nombre_o_la_direccion(csv):
+    # 968 123 456 es el de Taller Pepe en el CSV de prueba
+    nuevos = [
+        {'Nombre del negocio': 'Taller Pepe SL', 'Ubicación': 'Otra calle, Murcia', 'Teléfono': '+34 968123456'},
+        {'Nombre del negocio': 'Reformas Ana', 'Ubicación': 'C. Luna, 1, Murcia', 'Teléfono': '611 22 33 44'},
+        {'Nombre del negocio': 'Ana Reformas', 'Ubicación': 'Av. Sol, 2, Murcia', 'Teléfono': '34611223344'},   # mismo lote
+        {'Nombre del negocio': 'Sin teléfono 1', 'Ubicación': 'A', 'Teléfono': ''},
+        {'Nombre del negocio': 'Sin teléfono 2', 'Ubicación': 'B', 'Teléfono': ''},                            # vacío no cuenta
+    ]
+    assert leads_csv.anadir(nuevos, COLS, csv) == 3
+    assert list(leads_csv.leer(csv)['Nombre del negocio'])[-3:] == ['Reformas Ana', 'Sin teléfono 1', 'Sin teléfono 2']

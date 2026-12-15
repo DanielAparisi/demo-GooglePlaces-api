@@ -14,7 +14,7 @@ from core.domain import leads_csv, tipo_telefono
 from core.errors import NotFoundError
 
 COLUMNAS_REDES = ['Facebook', 'Instagram', 'LinkedIn', 'Twitter', 'TikTok', 'YouTube']
-COLUMNAS_EXTRA = ['Guion', 'Maqueta', 'Tipo teléfono', 'Llamada', 'Fecha llamada']
+COLUMNAS_EXTRA = ['Guion', 'Maqueta', 'Tipo teléfono', 'Llamada', 'Fecha llamada', 'Fuente', 'Nota']
 
 
 def selected_mask(df: pd.DataFrame) -> pd.Series:

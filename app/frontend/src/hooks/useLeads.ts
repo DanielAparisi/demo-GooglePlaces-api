@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useState } from 'react';
 import { api } from '../lib/api';
 import { normalizeLead } from '../lib/leads';
-import type { GeneracionTipo, Lead, LlamadaEstado, Notify } from '../types/lead';
+import type { GeneracionTipo, Lead, LlamadaEstado, NuevoLead, Notify } from '../types/lead';
 
 const errorMsg = (e: unknown) => (e instanceof Error ? e.message : 'Error desconocido');
 
@@ -96,5 +96,15 @@ export function useLeads(notify: Notify) {
     [notify, patchLeads],
   );
 
-  return { leads, loading, error, reload, setSelected, selectAll, marcarLlamada, generar };
+  /** Alta manual. Lanza el error del backend (p. ej. "Ya existe…") para que el formulario lo muestre. */
+  const crear = useCallback(
+    async (lead: NuevoLead) => {
+      await api.crearLead(lead);
+      notify(`${lead.nombre.trim()} añadido a la lista`, 'success');
+      await reload();
+    },
+    [notify, reload],
+  );
+
+  return { leads, loading, error, reload, setSelected, selectAll, marcarLlamada, generar, crear };
 }

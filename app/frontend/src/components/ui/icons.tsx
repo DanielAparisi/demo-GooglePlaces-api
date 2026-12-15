@@ -112,3 +112,9 @@ export const SparklesIcon = ({ className = 'w-4 h-4' }: IconProps) => (
     <path d="M5 3v4M3 5h4M6 17v4m-2-2h4M13 3l2.29 6.86L22 12l-6.71 2.14L13 21l-2.29-6.86L4 12l6.71-2.14L13 3z" />
   </svg>
 );
+
+export const PlusIcon = ({ className = 'w-3.5 h-3.5' }: IconProps) => (
+  <svg className={className} viewBox="0 0 24 24" {...stroke} aria-hidden="true">
+    <path d="M12 5v14M5 12h14" />
+  </svg>
+);

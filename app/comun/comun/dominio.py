@@ -22,6 +22,20 @@ def tipo_telefono(telefono):
     return 'Móvil' if limpio[0] in '67' else 'Fijo'
 
 
+def telefono_canonico(telefono):
+    """Forma canónica de un teléfono: "612 345 678", "+34612345678" y "34612345678" → "34612345678".
+    Es la clave para no tener dos leads con el mismo número (copia de numeroCanonico en
+    app/whatsApp_node/lib/dominio.js: si cambias una, cambia la otra)."""
+    limpio = re.sub(r'[^\d+]', '', str(telefono or ''))
+    if not limpio:
+        return ''
+    if limpio.startswith('+'):
+        return limpio[1:]
+    if limpio.startswith('34') and len(limpio) == 11:
+        return limpio
+    return '34' + limpio
+
+
 # Palabras clave buscadas en categoría + nombre. Google suele devolver "Negocio"
 # como categoría, así que el nombre ("Reformas X", "Taller Y") es la pista principal.
 _SECTORES = {

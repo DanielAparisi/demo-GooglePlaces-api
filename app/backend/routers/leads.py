@@ -1,7 +1,7 @@
 from fastapi import APIRouter, Depends
 
 from deps import get_leads_service
-from schemas.leads import LlamadaRequest, SelectAllRequest, SelectRequest
+from schemas.leads import LeadNuevoRequest, LlamadaRequest, SelectAllRequest, SelectRequest
 from services.leads import LeadsService
 
 router = APIRouter(prefix='/api/leads', tags=['leads'])
@@ -10,6 +10,11 @@ router = APIRouter(prefix='/api/leads', tags=['leads'])
 @router.get('')
 def listar(service: LeadsService = Depends(get_leads_service)):
     return service.listar()
+
+
+@router.post('', status_code=201)
+def crear(body: LeadNuevoRequest, service: LeadsService = Depends(get_leads_service)):
+    return service.crear(**body.model_dump())
 
 
 @router.patch('/select')

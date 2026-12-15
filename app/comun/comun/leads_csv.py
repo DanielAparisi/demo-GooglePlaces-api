@@ -13,6 +13,7 @@ from typing import Iterator
 
 import pandas as pd
 
+from comun.dominio import telefono_canonico
 from comun.ficheros import escribir_atomico
 from comun import rutas
 
@@ -66,8 +67,11 @@ def editar(csv: Path | None = None) -> Iterator[pd.DataFrame]:
 
 
 def anadir(filas: list[dict], columnas: list[str], csv: Path | None = None) -> int:
-    """Añade negocios nuevos al final, sin duplicar (mismo nombre + dirección).
+    """Añade negocios nuevos al final, sin duplicar (mismo nombre + dirección, o mismo teléfono).
 
+    El teléfono se compara normalizado ("612 34 56 78" = "+34612345678"): un mismo negocio
+    puede llegar de dos fuentes con la dirección escrita distinta. Si el teléfono es nuevo
+    pero hay otro con el mismo número en el propio lote, también se descarta.
     Las filas existentes no se mueven: su posición es el id que usa el panel.
     Devuelve cuántos se añadieron.
     """
@@ -78,12 +82,26 @@ def anadir(filas: list[dict], columnas: list[str], csv: Path | None = None) -> i
         if csv.exists():
             existentes = leer(csv)
             vistos = set(zip(existentes['Nombre del negocio'], existentes['Ubicación']))
-            nuevos = nuevos[[k not in vistos for k in zip(nuevos['Nombre del negocio'], nuevos['Ubicación'])]]
+            telefonos = _telefonos(existentes)
+            conservar = []
+            for _, fila in nuevos.iterrows():
+                tel = telefono_canonico(fila.get('Teléfono', ''))
+                nuevo = (fila['Nombre del negocio'], fila['Ubicación']) not in vistos and not (tel and tel in telefonos)
+                if nuevo and tel:
+                    telefonos.add(tel)
+                conservar.append(nuevo)
+            nuevos = nuevos[conservar]
             total = pd.concat([existentes, nuevos], ignore_index=True).fillna('')
         else:
             total = nuevos
         escribir(total, csv)
     return len(nuevos)
+
+
+def _telefonos(df: pd.DataFrame) -> set[str]:
+    if 'Teléfono' not in df.columns:
+        return set()
+    return {t for t in df['Teléfono'].map(telefono_canonico) if t}
 
 
 def esta_seleccionado(valor) -> bool:

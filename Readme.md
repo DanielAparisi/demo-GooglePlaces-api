@@ -247,6 +247,17 @@ python script.py --metricas   # qué sectores y zonas dan más leads (no gasta b
   Con 2–3 semanas de datos, mira `--metricas` y sube en `PESOS` los sectores que más rinden.
 - Sectores y zonas se cambian en `TIPOS_NEGOCIO`, `PESOS` y `ZONAS` de `script.py`.
 
+#### Añadir un lead a mano
+
+Botón **Añadir lead** en la cabecera del panel (o `POST /api/leads`): nombre, teléfono, ciudad, sector,
+de dónde lo has sacado (Milanuncios, la calle…), email y nota opcionales. Entra en el mismo flujo de
+guion, maqueta y WhatsApp; si es móvil, también en el envío semanal. El teléfono se valida y no deja
+crear dos leads con el mismo número aunque esté escrito distinto (`612 34 56 78` = `+34612345678`).
+
+Cada lead guarda su **`Fuente`** (`google`, `milanuncios`, `calle`, `manual`…) para saber de qué fuente
+salen los que de verdad compran. Los scripts (`script.py`) también descartan duplicados por teléfono
+entre fuentes.
+
 ### Paso 2 · Enriquecer con email y redes
 
 ```bash

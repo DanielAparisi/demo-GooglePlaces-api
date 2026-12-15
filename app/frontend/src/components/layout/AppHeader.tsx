@@ -1,5 +1,5 @@
 import { btn } from '../../lib/ui';
-import { MapPinIcon, QrIcon } from '../ui/icons';
+import { MapPinIcon, PlusIcon, QrIcon } from '../ui/icons';
 import { ApiStatusBadge } from './ApiStatusBadge';
 import { SearchInput } from './SearchInput';
 
@@ -11,6 +11,7 @@ interface AppHeaderProps {
   onQueryChange?: (q: string) => void;
   apiConnected: boolean | null;
   onOpenQr?: () => void;
+  onAddLead?: () => void;
 }
 
 const SECCIONES: { id: Seccion; label: string; href: string }[] = [
@@ -18,7 +19,7 @@ const SECCIONES: { id: Seccion; label: string; href: string }[] = [
   { id: 'listas', label: 'Listas para agencias', href: '/listas' },
 ];
 
-export function AppHeader({ seccion = 'leads', query, onQueryChange, apiConnected, onOpenQr }: AppHeaderProps) {
+export function AppHeader({ seccion = 'leads', query, onQueryChange, apiConnected, onOpenQr, onAddLead }: AppHeaderProps) {
   return (
     <header className="sticky top-0 z-30 border-b border-slate-800/80 bg-slate-950/80 backdrop-blur">
       <div className="mx-auto flex max-w-7xl flex-wrap items-center gap-x-4 gap-y-3 px-4 py-3 sm:px-6">
@@ -46,6 +47,12 @@ export function AppHeader({ seccion = 'leads', query, onQueryChange, apiConnecte
 
         <div className="ml-auto flex items-center gap-2 sm:order-last">
           <ApiStatusBadge connected={apiConnected} />
+          {onAddLead && (
+            <button type="button" onClick={onAddLead} className={btn('primary', 'sm')} title="Añadir un negocio a mano (Milanuncios, la calle…)">
+              <PlusIcon />
+              <span>Añadir lead</span>
+            </button>
+          )}
           {onOpenQr && (
             <button type="button" onClick={onOpenQr} className={btn('ghost', 'sm')} title="Vincular WhatsApp con un QR">
               <QrIcon />

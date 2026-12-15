@@ -101,6 +101,15 @@ export function LeadDrawer({ lead, onClose, onGenerate, onMarkCall }: LeadDrawer
           )}
         </Section>
 
+        {(lead.Nota || (lead.Fuente && lead.Fuente !== 'google')) && (
+          <Section title="Origen">
+            <p className="text-sm text-slate-300">
+              Fuente: <span className="font-medium text-slate-100">{lead.Fuente}</span>
+            </p>
+            {lead.Nota && <p className="whitespace-pre-line text-sm text-slate-400">{lead.Nota}</p>}
+          </Section>
+        )}
+
         {/* Vale para cualquier canal (llamada, WhatsApp, email, Instagram): alimenta la calibración del modelo */}
         <Section title="Resultado del contacto">
           <div className="grid grid-cols-3 gap-1 rounded-lg bg-slate-950/60 p-1 ring-1 ring-inset ring-slate-800">

@@ -36,6 +36,19 @@ export interface RawLead {
   Maqueta?: Texto;
   Llamada?: Texto;
   'Fecha llamada'?: Texto;
+  /** De dónde salió el lead: google, manual, milanuncios… */
+  Fuente?: Texto;
+  Nota?: Texto;
+}
+
+export interface NuevoLead {
+  nombre: string;
+  telefono: string;
+  ciudad: string;
+  sector: string;
+  fuente: string;
+  email: string;
+  nota: string;
 }
 
 /** Lead normalizado para el frontend. */
