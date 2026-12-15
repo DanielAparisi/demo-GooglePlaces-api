@@ -9,6 +9,8 @@ const { execFile } = require('child_process');
 
 const { escribirAtomico } = require('./ficheros');
 const { numeroCanonico } = require('./dominio');
+const { seleccionarPendientes } = require('./envios');
+const { SEGUIMIENTOS_SEMANALES, candidatosSeguimiento } = require('./seguimiento');
 
 const OBJETIVO_SEMANAL = 10;
 // Pausa aleatoria entre mensajes: 10 mensajes a intervalos idénticos parecen un bot.
@@ -25,9 +27,10 @@ function inicioSemana(fecha = new Date()) {
     return d;
 }
 
-function enviadosEstaSemana(log, ahora = new Date()) {
+// Mensajes de esta semana de un tipo: 'inicial' (los 10 nuevos; los del log antiguo no tienen tipo) o 'seguimiento'.
+function enviadosEstaSemana(log, ahora = new Date(), tipo = 'inicial') {
     const desde = inicioSemana(ahora).getTime();
-    return log.datos.enviados.filter(e => new Date(e.fecha).getTime() >= desde).length;
+    return log.datos.enviados.filter(e => (e.tipo ?? 'inicial') === tipo && new Date(e.fecha).getTime() >= desde).length;
 }
 
 function puntuacion(fila) {
@@ -53,7 +56,7 @@ const dormir = ms => new Promise(resolve => setTimeout(resolve, ms));
 
 // Recorre los candidatos hasta lograr `objetivo` envíos. Un número sin WhatsApp o un error
 // no cuenta: se pasa al siguiente candidato. Redacta el mensaje justo antes de enviarlo.
-async function enviarLote({ client, log, candidatos, objetivo, redactar, esperar = () => dormir(pausaAleatoria()), escribir = console.log }) {
+async function enviarLote({ client, log, candidatos, objetivo, redactar, tipo = 'inicial', esperar = () => dormir(pausaAleatoria()), escribir = console.log }) {
     let enviados = 0;
     let fallidos = 0;
     for (const fila of candidatos) {
@@ -67,7 +70,7 @@ async function enviarLote({ client, log, candidatos, objetivo, redactar, esperar
             const numberId = await client.getNumberId(numero);
             if (!numberId) throw new Error('El número no tiene WhatsApp');
             await client.sendMessage(numberId._serialized, mensaje);
-            log.enviado({ nombre, telefono, chatId: `${numero}@c.us`, mensaje });
+            log.enviado({ nombre, telefono, chatId: `${numero}@c.us`, mensaje, tipo });
             enviados++;
             escribir('  Enviado');
             if (enviados < objetivo) await esperar();
@@ -78,6 +81,18 @@ async function enviarLote({ client, log, candidatos, objetivo, redactar, esperar
         }
     }
     return { enviados, fallidos };
+}
+
+// Qué toca enviar ahora: los mensajes nuevos que faltan hasta el objetivo semanal y los
+// seguimientos que caben en su cupo (aparte de los 10).
+function planificarSemana({ filas, log, bajas, ahora = new Date() }) {
+    const hechos = enviadosEstaSemana(log, ahora);
+    const candidatos = ordenarCandidatos(seleccionarPendientes(filas, {
+        enviados: log.numerosEnviados(), bajas, soloSeleccionados: false,
+    }));
+    const cupoSeguimientos = Math.max(0, SEGUIMIENTOS_SEMANALES - enviadosEstaSemana(log, ahora, 'seguimiento'));
+    const seguimientos = cupoSeguimientos > 0 ? candidatosSeguimiento(filas, log, bajas, ahora, puntuacion) : [];
+    return { hechos, objetivo: Math.max(0, OBJETIVO_SEMANAL - hechos), candidatos, cupoSeguimientos, seguimientos };
 }
 
 // Estado de la última ejecución (para mirarlo de un vistazo) y aviso de escritorio.
@@ -94,5 +109,5 @@ function avisar(titulo, texto) {
 }
 
 module.exports = {
-    OBJETIVO_SEMANAL, inicioSemana, enviadosEstaSemana, ordenarCandidatos, enviarLote, guardarEstado, avisar,
+    OBJETIVO_SEMANAL, planificarSemana, pausa: () => dormir(pausaAleatoria()), puntuacion, inicioSemana, enviadosEstaSemana, ordenarCandidatos, enviarLote, guardarEstado, avisar,
 };

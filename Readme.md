@@ -373,9 +373,21 @@ Es idempotente: nunca pasa de 10 por semana, así que se puede lanzar cada día 
 ```bash
 ./scheduler/instalar.sh            # temporizador systemd de usuario: lunes a viernes, 10:00
 ./scheduler/instalar.sh --quitar   # desinstalar
-node app/whatsApp_node/send_whatsapp.js --semanal --dry-run   # ver a quién escribiría
+node app/whatsApp_node/send_whatsapp.js --semanal --dry-run   # ver a quién escribiría (nuevos y seguimientos)
 cat .logs/semanal-estado.json      # resultado de la última ejecución
 ```
+
+**Seguimiento y respuestas** (automáticos en el mismo envío):
+
+- **Seguimiento:** a quien lleva ≥ 5 días sin contestar se le manda **un segundo mensaje, y solo uno**,
+  ofreciéndole la maqueta. Hasta 5 por semana, **aparte de los 10 nuevos**. Van primero los leads con
+  maqueta y de sectores de venta. No se hace seguimiento a quien contestó, pidió la baja o tiene algo
+  en la columna *Llamada*.
+- **Respuestas:** el envío se conecta cada día laborable (aunque no toque enviar) y escucha. Anota en
+  `whatsapp_log.json` (`respuestas`) quién contesta y te avisa con una notificación. Si alguien escribe
+  "baja" o "stop", se añade solo a `bajas.txt`.
+- Solo ve las respuestas que llegan mientras el proceso está conectado (sincroniza 30 s al empezar y
+  escucha 2 min al terminar); el resto, en tu WhatsApp. El móvil siempre manda.
 
 Para que no falle "sin falta":
 - Si el PC estaba apagado el lunes a las 10:00, el temporizador (`Persistent=true`) lanza el envío al encenderlo.

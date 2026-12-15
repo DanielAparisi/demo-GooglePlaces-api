@@ -11,6 +11,7 @@ class LogEnvios {
         this.datos = fs.existsSync(ruta) ? JSON.parse(fs.readFileSync(ruta, 'utf8')) : {};
         this.datos.enviados ??= [];
         this.datos.fallidos ??= [];
+        this.datos.respuestas ??= [];
     }
 
     // Números ya escritos, en forma canónica: no importa cómo estuvieran escritos.
@@ -23,7 +24,13 @@ class LogEnvios {
         escribirAtomico(this.ruta, JSON.stringify(this.datos, null, 2));
     }
 
+    // Quien ha contestado alguna vez (cualquier cosa, incluida una baja).
+    numerosConRespuesta() {
+        return new Set(this.datos.respuestas.map(r => numeroCanonico(r.telefono)).filter(Boolean));
+    }
+
     enviado(entrada) { this.#registrar('enviados', entrada); }
+    respuesta(entrada) { this.#registrar('respuestas', entrada); }
     fallido(entrada) { this.#registrar('fallidos', entrada); }
 
     resumen() {

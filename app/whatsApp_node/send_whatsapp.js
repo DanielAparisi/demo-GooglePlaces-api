@@ -16,6 +16,8 @@ const { esMovil, numeroCanonico } = require('./lib/dominio');
 const { LogEnvios, cargarBajas, leerCSV, seleccionarPendientes } = require('./lib/envios');
 const { redactar } = require('./lib/mensaje');
 const semanal = require('./lib/semanal');
+const { procesarMensaje } = require('./lib/respuestas');
+const { mensajeSeguimiento } = require('./lib/seguimiento');
 
 const DELAY_MS = 8000;
 const QR_TIMEOUT_MS = 3 * 60 * 1000;
@@ -138,36 +140,34 @@ function conectarYEnviar(log, envios) {
     });
 }
 
-// Lote semanal: hasta OBJETIVO_SEMANAL mensajes esta semana, a negocios distintos.
-async function prepararSemana(dryRun) {
-    const log = new LogEnvios(rutas.LOG_FILE);
-    const hechos = semanal.enviadosEstaSemana(log);
-    const objetivo = semanal.OBJETIVO_SEMANAL - hechos;
-    console.log(`Esta semana: ${hechos}/${semanal.OBJETIVO_SEMANAL} enviados.`);
-    if (objetivo <= 0) {
-        console.log('Cupo semanal completo: no hay nada que enviar.');
-        return null;
-    }
-    const candidatos = semanal.ordenarCandidatos(seleccionarPendientes(leerCSV(rutas.CSV_FILE), {
-        enviados: log.numerosEnviados(),
-        bajas: cargarBajas(rutas.BAJAS_FILE),
-        soloSeleccionados: false,
-    }));
-    console.log(`Candidatos con móvil sin contactar: ${candidatos.length}`);
-    if (candidatos.length < objetivo && !dryRun) {
-        semanal.avisar('Quedan pocos leads', `Solo ${candidatos.length} candidatos para los ${objetivo} mensajes que faltan esta semana. Busca más leads.`);
-    }
-    return { log, objetivo, candidatos };
+// ── Lote semanal ──────────────────────────────────────────────────────────────
+// Tras conectar se espera un poco para recibir las respuestas pendientes (así no se hace
+// seguimiento a quien ya ha contestado) y al terminar se sigue escuchando unos minutos.
+const SYNC_MS = 30_000;
+const ESCUCHA_MS = 2 * 60 * 1000;
+
+function planActual(log) {
+    return semanal.planificarSemana({
+        filas: leerCSV(rutas.CSV_FILE), log, bajas: cargarBajas(rutas.BAJAS_FILE),
+    });
+}
+
+function mostrarPlan(plan) {
+    console.log(`Esta semana: ${plan.hechos}/${semanal.OBJETIVO_SEMANAL} mensajes nuevos.`);
+    console.log(`Candidatos nuevos con móvil: ${plan.candidatos.length} · seguimientos posibles: ${plan.seguimientos.length} (cupo ${plan.cupoSeguimientos})`);
 }
 
 async function mainSemanal(dryRun) {
-    const plan = await prepararSemana(dryRun);
-    if (!plan) return 0;
-    const { log, objetivo, candidatos } = plan;
+    const log = new LogEnvios(rutas.LOG_FILE);
 
     if (dryRun) {
-        for (const fila of candidatos.slice(0, objetivo)) {
-            console.log(`── ${fila['Nombre del negocio']} (${fila['Teléfono']})\n${await redactar(fila)}\n`);
+        const plan = planActual(log);
+        mostrarPlan(plan);
+        for (const fila of plan.candidatos.slice(0, plan.objetivo)) {
+            console.log(`── NUEVO: ${fila['Nombre del negocio']} (${fila['Teléfono']})\n${await redactar(fila)}\n`);
+        }
+        for (const fila of plan.seguimientos.slice(0, plan.cupoSeguimientos)) {
+            console.log(`── SEGUIMIENTO: ${fila['Nombre del negocio']} (${fila['Teléfono']})\n${mensajeSeguimiento(fila['Nombre del negocio'])}\n`);
         }
         console.log('Modo --dry-run: no se ha enviado nada.');
         return 0;
@@ -177,13 +177,37 @@ async function mainSemanal(dryRun) {
         semanal.guardarEstado(rutas.ESTADO_FILE, { ok: false, motivo });
         semanal.avisar('WhatsApp semanal NO enviado', `${motivo} Abre el panel o lanza el envío a mano; mañana se reintenta.`);
     };
+    // Se conecta siempre, aunque no toque enviar nada: así se registran las respuestas y las bajas.
     conectar(async (client) => {
-        const { enviados, fallidos } = await semanal.enviarLote({ client, log, candidatos, objetivo, redactar });
+        let respuestas = 0;
+        let bajas = 0;
+        client.on('message', (msg) => {
+            procesarMensaje(msg, log, rutas.BAJAS_FILE).then((r) => {
+                if (r) { respuestas++; if (r === 'baja') bajas++; console.log(`💬 ${r === 'baja' ? 'Baja' : 'Respuesta'} de ${msg.from}`); }
+            }).catch(err => console.warn(`No se pudo procesar un mensaje entrante: ${err.message}`));
+        });
+        await sleep(SYNC_MS);
+
+        const plan = planActual(log);
+        mostrarPlan(plan);
+        if (plan.objetivo > plan.candidatos.length) {
+            semanal.avisar('Quedan pocos leads', `Solo ${plan.candidatos.length} candidatos para los ${plan.objetivo} mensajes que faltan esta semana. Busca más leads.`);
+        }
+        const nuevos = await semanal.enviarLote({ client, log, candidatos: plan.candidatos, objetivo: plan.objetivo, redactar });
+        if (nuevos.enviados > 0 && plan.seguimientos.length > 0) await semanal.pausa();
+        const seg = await semanal.enviarLote({
+            client, log, candidatos: plan.seguimientos, objetivo: plan.cupoSeguimientos, tipo: 'seguimiento',
+            redactar: async fila => mensajeSeguimiento(fila['Nombre del negocio']),
+        });
+
         const total = semanal.enviadosEstaSemana(log);
-        console.log(`\nLote terminado: ${enviados} enviados, ${fallidos} fallidos. Semana: ${total}/${semanal.OBJETIVO_SEMANAL}.`);
+        console.log(`\nSemana: ${total}/${semanal.OBJETIVO_SEMANAL} nuevos (${nuevos.fallidos} fallidos), ${seg.enviados} seguimientos. Escuchando respuestas...`);
         const completo = total >= semanal.OBJETIVO_SEMANAL;
-        semanal.guardarEstado(rutas.ESTADO_FILE, { ok: completo, enviados, fallidos, semana: total });
+        semanal.guardarEstado(rutas.ESTADO_FILE, { ok: completo, nuevos: nuevos.enviados, fallidos: nuevos.fallidos, seguimientos: seg.enviados, semana: total });
         if (!completo) semanal.avisar('WhatsApp semanal incompleto', `Van ${total}/${semanal.OBJETIVO_SEMANAL}: faltan leads con WhatsApp. Busca más.`);
+
+        await sleep(ESCUCHA_MS);
+        if (respuestas) semanal.avisar('Han respondido a tus mensajes', `${respuestas} respuesta(s)${bajas ? `, ${bajas} baja(s)` : ''}. Míralo en WhatsApp.`);
     }, falloAviso);
     return null;
 }
