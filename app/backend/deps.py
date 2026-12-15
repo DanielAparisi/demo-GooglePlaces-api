@@ -15,6 +15,7 @@ from services.leads import LeadsService
 from services.listas import ListasService
 from services.oportunidad import OportunidadService
 from services.outreach import OutreachService
+from services.semana import SemanaService
 from services.status import StatusService
 
 
@@ -26,6 +27,7 @@ class Services:
     status: StatusService
     oportunidad: OportunidadService
     listas: ListasService
+    semana: SemanaService
 
 
 def build_services(settings: Settings) -> Services:
@@ -39,6 +41,7 @@ def build_services(settings: Settings) -> Services:
         status=StatusService(logs),
         oportunidad=OportunidadService(repo, settings.pesos_file),
         listas=ListasService(repo, settings),
+        semana=SemanaService(settings),
     )
 
 
@@ -56,6 +59,10 @@ def get_contacto_service(request: Request) -> ContactoService:
 
 def get_oportunidad_service(request: Request) -> OportunidadService:
     return request.app.state.services.oportunidad
+
+
+def get_semana_service(request: Request) -> SemanaService:
+    return request.app.state.services.semana
 
 
 def get_status_service(request: Request) -> StatusService:

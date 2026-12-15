@@ -7,7 +7,7 @@ const path = require('path');
 const { LogEnvios, cargarBajas } = require('../lib/envios');
 const { esBaja, anadirBaja, procesarMensaje } = require('../lib/respuestas');
 const { candidatosSeguimiento, mensajeSeguimiento, DIAS_ESPERA } = require('../lib/seguimiento');
-const { planificarSemana, enviadosEstaSemana } = require('../lib/semanal');
+const { planificarSemana, resumenSemana, enviadosEstaSemana } = require('../lib/semanal');
 const { PIE_BAJA } = require('../lib/mensaje');
 
 let dir;
@@ -134,4 +134,29 @@ test('los seguimientos no cuentan para los 10 nuevos y tienen su propio cupo de 
     assert.equal(plan.candidatos.length, 12);
     assert.equal(plan.cupoSeguimientos, 3);
     assert.equal(plan.seguimientos.length, 6);
+});
+
+// ── Resumen para el panel ─────────────────────────────────────────────────────
+
+test('resumenSemana: contadores, envíos y respuestas de esta semana e historial de 6 semanas', () => {
+    const log = logCon({
+        enviados: [
+            { nombre: 'Taller Pepe', telefono: '611111111', fecha: hace(1) },                    // martes: nuevo
+            { nombre: 'Fisio Sol', telefono: '622222222', fecha: hace(1), tipo: 'seguimiento' },
+            { nombre: 'Vieja', telefono: '633333333', fecha: hace(9) },                          // semana anterior
+        ],
+        respuestas: [{ telefono: '611111111', texto: 'Me interesa', fecha: hace(0.5) }, { telefono: '633333333', texto: 'baja', baja: true, fecha: hace(8) }],
+    });
+    const r = resumenSemana({ filas: [fila('Nuevo', '655000000')], log, bajas: new Set(), estado: { ok: false }, ahora: AHORA });
+
+    assert.deepEqual(r.semana, { inicio: '2026-12-14', fin: '2026-12-20' });
+    assert.deepEqual(r.nuevos, { hechos: 1, objetivo: 10 });
+    assert.equal(r.seguimientos.hechos, 1);
+    assert.equal(r.candidatos, 1);
+    assert.deepEqual(r.envios.map(e => [e.nombre, e.tipo]), [['Taller Pepe', 'inicial'], ['Fisio Sol', 'seguimiento']]);
+    assert.deepEqual(r.respuestas.map(x => [x.nombre, x.texto]), [['Taller Pepe', 'Me interesa']]);
+    assert.equal(r.historial.length, 6);
+    assert.deepEqual(r.historial.at(-1), { inicio: '2026-12-14', nuevos: 1, seguimientos: 1, respuestas: 1 });
+    assert.deepEqual(r.historial.at(-2), { inicio: '2026-12-07', nuevos: 1, seguimientos: 0, respuestas: 1 });
+    assert.deepEqual(r.ultima, { ok: false });
 });

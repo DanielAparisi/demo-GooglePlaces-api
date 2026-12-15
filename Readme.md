@@ -400,6 +400,12 @@ cat .logs/semanal-estado.json      # resultado de la última ejecución
 - Solo ve las respuestas que llegan mientras el proceso está conectado (sincroniza 30 s al empezar y
   escucha 2 min al terminar); el resto, en tu WhatsApp. El móvil siempre manda.
 
+**Panel de la semana** (`localhost:4321/semana`, pestaña *Semana*): progreso de los 10 mensajes nuevos y de
+los 5 seguimientos, candidatos que quedan, quién ha respondido, lo enviado cada día y las últimas 6
+semanas. Arriba salen solo avisos accionables (último envío fallido, faltan leads, te han respondido).
+Lo calcula `send_whatsapp.js --semana-json`, el mismo código que decide a quién escribir, así que el
+panel y el envío nunca se contradicen.
+
 Para que no falle "sin falta":
 - Si el PC estaba apagado el lunes a las 10:00, el temporizador (`Persistent=true`) lanza el envío al encenderlo.
 - Si algo falla (WhatsApp sin vincular, desconexión), avisa con una notificación de escritorio y el día siguiente lo reintenta.

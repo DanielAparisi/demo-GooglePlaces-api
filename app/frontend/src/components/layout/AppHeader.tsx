@@ -3,7 +3,7 @@ import { MapPinIcon, PlusIcon, QrIcon } from '../ui/icons';
 import { ApiStatusBadge } from './ApiStatusBadge';
 import { SearchInput } from './SearchInput';
 
-type Seccion = 'leads' | 'listas';
+type Seccion = 'leads' | 'semana' | 'listas';
 
 interface AppHeaderProps {
   seccion?: Seccion;
@@ -16,6 +16,7 @@ interface AppHeaderProps {
 
 const SECCIONES: { id: Seccion; label: string; href: string }[] = [
   { id: 'leads', label: 'Leads', href: '/' },
+  { id: 'semana', label: 'Semana', href: '/semana' },
   { id: 'listas', label: 'Listas para agencias', href: '/listas' },
 ];
 

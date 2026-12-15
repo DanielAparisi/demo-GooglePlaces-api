@@ -9,6 +9,7 @@ import type {
   NuevoLead,
   RawLead,
 } from '../types/lead';
+import type { ResumenSemana } from '../types/semana';
 import type { Pedido, ResultadoLista, ResumenListas } from '../types/lista';
 
 async function request<T>(path: string, init?: RequestInit): Promise<T> {
@@ -35,6 +36,7 @@ const json = (method: string, body: unknown): RequestInit => ({
 export const api = {
   getLeads: () => request<RawLead[]>('/api/leads'),
   getStatus: () => request<ApiStatus>('/api/status'),
+  getSemana: () => request<ResumenSemana>('/api/semana'),
 
   crearLead: (lead: NuevoLead) => request<{ id: number }>('/api/leads', json('POST', lead)),
 

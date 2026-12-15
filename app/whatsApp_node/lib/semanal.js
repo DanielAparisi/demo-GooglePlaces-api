@@ -95,6 +95,50 @@ function planificarSemana({ filas, log, bajas, ahora = new Date() }) {
     return { hechos, objetivo: Math.max(0, OBJETIVO_SEMANAL - hechos), candidatos, cupoSeguimientos, seguimientos };
 }
 
+const iso = d => `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
+const SEMANAS_HISTORIAL = 6;
+
+// Todo lo que enseña el panel de la semana. Se calcula aquí, con las mismas funciones que usa
+// el envío, para que lo que ves sea exactamente lo que va a hacer el sistema.
+function resumenSemana({ filas, log, bajas, estado = null, ahora = new Date() }) {
+    const inicio = inicioSemana(ahora);
+    const fin = new Date(inicio.getFullYear(), inicio.getMonth(), inicio.getDate() + 6);
+    const plan = planificarSemana({ filas, log, bajas, ahora });
+    const nombres = new Map(log.datos.enviados.map(e => [numeroCanonico(e.telefono), e.nombre]));
+    const desde = inicio.getTime();
+    const hasta = desde + 7 * 86_400_000;
+    const estaSemana = e => { const t = new Date(e.fecha).getTime(); return t >= desde && t < hasta; };
+    const masReciente = (a, b) => new Date(b.fecha) - new Date(a.fecha);
+
+    const envios = log.datos.enviados.filter(estaSemana)
+        .map(e => ({ nombre: e.nombre, tipo: e.tipo ?? 'inicial', fecha: e.fecha })).sort(masReciente);
+    const respuestas = log.datos.respuestas.filter(estaSemana).map(r => ({
+        nombre: nombres.get(numeroCanonico(r.telefono)) ?? 'Número desconocido', baja: Boolean(r.baja),
+        texto: String(r.texto ?? ''), fecha: r.fecha,
+    })).sort(masReciente);
+
+    const historial = [];
+    for (let i = SEMANAS_HISTORIAL - 1; i >= 0; i--) {
+        const ini = new Date(inicio.getFullYear(), inicio.getMonth(), inicio.getDate() - 7 * i);
+        const d = ini.getTime();
+        const dentro = e => { const t = new Date(e.fecha).getTime(); return t >= d && t < d + 7 * 86_400_000; };
+        historial.push({
+            inicio: iso(ini),
+            nuevos: log.datos.enviados.filter(e => dentro(e) && (e.tipo ?? 'inicial') === 'inicial').length,
+            seguimientos: log.datos.enviados.filter(e => dentro(e) && e.tipo === 'seguimiento').length,
+            respuestas: log.datos.respuestas.filter(dentro).length,
+        });
+    }
+
+    return {
+        semana: { inicio: iso(inicio), fin: iso(fin) },
+        nuevos: { hechos: plan.hechos, objetivo: OBJETIVO_SEMANAL },
+        seguimientos: { hechos: enviadosEstaSemana(log, ahora, 'seguimiento'), cupo: SEGUIMIENTOS_SEMANALES, pendientes: plan.seguimientos.length },
+        candidatos: plan.candidatos.length,
+        envios, respuestas, historial, ultima: estado,
+    };
+}
+
 // Estado de la última ejecución (para mirarlo de un vistazo) y aviso de escritorio.
 function guardarEstado(ruta, estado) {
     fs.mkdirSync(path.dirname(ruta), { recursive: true });
@@ -109,5 +153,5 @@ function avisar(titulo, texto) {
 }
 
 module.exports = {
-    OBJETIVO_SEMANAL, planificarSemana, pausa: () => dormir(pausaAleatoria()), puntuacion, inicioSemana, enviadosEstaSemana, ordenarCandidatos, enviarLote, guardarEstado, avisar,
+    OBJETIVO_SEMANAL, planificarSemana, resumenSemana, pausa: () => dormir(pausaAleatoria()), puntuacion, inicioSemana, enviadosEstaSemana, ordenarCandidatos, enviarLote, guardarEstado, avisar,
 };

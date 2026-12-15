@@ -4,6 +4,7 @@
 //   node send_whatsapp.js --selected-only   → solo los marcados en el panel
 //   node send_whatsapp.js --dry-run         → redacta y muestra los mensajes, no conecta ni envía
 //   node send_whatsapp.js --semanal         → completa los 10 mensajes de la semana (ver scheduler/)
+//   node send_whatsapp.js --semana-json     → imprime el estado de la semana en JSON (lo lee el panel)
 //
 // Nunca escribe dos veces al mismo número (log), ni a quien ha pedido la baja (bajas.txt).
 // Si en QR_TIMEOUT_MS nadie vincula la cuenta, o WhatsApp se desconecta, el proceso
@@ -212,9 +213,22 @@ async function mainSemanal(dryRun) {
     return null;
 }
 
+// Para el panel: no conecta, no escribe nada y solo imprime JSON.
+function semanaJson() {
+    let estado = null;
+    try { estado = JSON.parse(fs.readFileSync(rutas.ESTADO_FILE, 'utf8')); } catch { /* aún no hay ejecución */ }
+    const resumen = semanal.resumenSemana({
+        filas: fs.existsSync(rutas.CSV_FILE) ? leerCSV(rutas.CSV_FILE) : [],
+        log: new LogEnvios(rutas.LOG_FILE), bajas: cargarBajas(rutas.BAJAS_FILE), estado,
+    });
+    process.stdout.write(JSON.stringify(resumen));
+    return 0;
+}
+
 async function main(argv = process.argv.slice(2)) {
     cargarEnv(rutas.ENV_FILE);
     const args = { soloSeleccionados: argv.includes('--selected-only'), dryRun: argv.includes('--dry-run') };
+    if (argv.includes('--semana-json')) return semanaJson();
     if (argv.includes('--semanal')) return mainSemanal(args.dryRun);
 
     const { log, envios } = await prepararEnvios(args);
