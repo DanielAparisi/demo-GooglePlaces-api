@@ -97,7 +97,7 @@ Las reglas que usan **a la vez el backend y los scripts** viven en un paquete de
 | `listas.py`, `planes.json` | Listas para agencias y sus planes |
 | `leads_csv.py`, `ficheros.py` | Lectura y escritura del CSV con bloqueo entre procesos y escritura atómica |
 | `envios.py` | Logs de envíos y texto de baja |
-| `ia.py` | Cliente de Groq |
+| `ia.py` | Cliente de IA local (Ollama) |
 | `entorno.py` | Carga el `.env` y `requerir()` para las claves obligatorias |
 | `rutas.py` | Rutas de todos los ficheros de datos |
 
@@ -137,8 +137,9 @@ Estructura del backend (`app/backend/`):
 ### Requisitos
 
 - Python 3.10+ y Node.js 22.12+
-- Cuentas y claves: Google Places API, scrape.do, Groq (IA) y Gmail con contraseña de aplicación.
+- Cuentas y claves: Google Places API, scrape.do y Gmail con contraseña de aplicación.
   Instagram es opcional.
+- Para la IA: [Ollama](https://ollama.com) con un modelo abierto. Es gratis y funciona en local (ver abajo).
 
 ### Claves (`.env`)
 
@@ -152,12 +153,26 @@ cp .env.example .env
 | -------- | -------- | ----------------- |
 | `GOOGLE_PLACES_API_KEY` | Buscar negocios (`script.py`) | Google Cloud Console → Credenciales. Activa **Places API (New)** en la Biblioteca |
 | `SCRAPEDO_TOKEN` | Buscar emails y redes (`enrich_emails.py`) | scrape.do |
-| `GROQ_API_KEY` | Guiones, maquetas y mensajes con IA | console.groq.com → API Keys |
+| `OLLAMA_MODEL` | Modelo de IA local (opcional; por defecto `qwen2.5:7b`) | `ollama list` |
+| `OLLAMA_URL` | Dónde corre Ollama (opcional; por defecto `http://localhost:11434`) | |
 | `GMAIL_USER`, `GMAIL_PASSWORD` | Enviar emails | Google → Seguridad → Contraseñas de aplicación |
 | `IG_USER`, `IG_PASS` | Mensajes de Instagram (opcional) | Tu cuenta de Instagram |
 | `LANDING_URL` | Enlace público de las maquetas (opcional) | Tu dominio, p. ej. `https://barriodigital.es` |
 
-Si la IA falla o no hay clave de Groq, guiones, maquetas y mensajes salen igualmente con plantillas.
+#### IA local y gratuita (Ollama)
+
+Guiones, maquetas y mensajes usan un modelo de código abierto que corre en tu ordenador: sin
+clave, sin coste y sin enviar los datos de los leads a terceros.
+
+```bash
+curl -fsSL https://ollama.com/install.sh | sh   # instala y arranca el servicio
+ollama pull qwen2.5:7b                           # ~4,7 GB; con poca RAM: qwen2.5:3b y OLLAMA_MODEL=qwen2.5:3b
+```
+
+En CPU un mensaje tarda unos 20-30 s y una maqueta 1-2 min (la primera petición, más: carga el
+modelo). Con 10 mensajes a la semana no importa.
+
+Si Ollama no está arrancado o falla, guiones, maquetas y mensajes salen igualmente con plantillas.
 
 ### Arrancar todo con un comando
 

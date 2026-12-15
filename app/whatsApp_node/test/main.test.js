@@ -11,12 +11,12 @@ const originales = { ...rutas };
 let dir;
 
 beforeEach(() => {
-    // Ningún test toca los datos reales ni el .env (que tiene la clave de Groq)
+    // Ningún test toca los datos reales ni el .env (que tiene la configuración de la IA)
     dir = fs.mkdtempSync(path.join(os.tmpdir(), 'wa-main-'));
     for (const clave of ['ENV_FILE', 'CSV_FILE', 'LOG_FILE', 'BAJAS_FILE', 'QR_FILE']) {
         rutas[clave] = path.join(dir, path.basename(originales[clave]));
     }
-    delete process.env.GROQ_API_KEY;
+    process.env.OLLAMA_URL = 'http://127.0.0.1:9'; // nadie escucha: cae a la plantilla sin tocar la IA real
     fs.writeFileSync(rutas.CSV_FILE,
         '﻿Nombre del negocio,Teléfono,Ubicación,selected\n' +
         'Taller Pepe,612 345 678,"C. Sol, 5, 30001 Murcia, Murcia, Spain",True\n' +

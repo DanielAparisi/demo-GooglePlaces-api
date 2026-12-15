@@ -1,31 +1,53 @@
-"""Cliente de IA (Groq) compartido por scripts y backend."""
-from groq import Groq
+"""IA local y gratuita con Ollama, compartida por scripts y backend.
 
-MODELO = 'llama-3.3-70b-versatile'
+Ollama ejecuta un modelo de código abierto en tu propio ordenador: sin clave, sin coste y sin
+que los datos de los leads salgan de tu máquina.
 
-_cliente: Groq | None = None
+    Instalar:  curl -fsSL https://ollama.com/install.sh | sh
+    Modelo:    ollama pull qwen2.5:7b
 
+Variables del .env (opcionales): OLLAMA_MODEL (por defecto qwen2.5:7b; con poca RAM, qwen2.5:3b)
+y OLLAMA_URL (por defecto http://localhost:11434).
+"""
+import os
 
-def cliente() -> Groq:
-    """Se crea al primer uso: importar este módulo no exige tener la clave."""
-    global _cliente
-    if _cliente is None:
-        from comun.entorno import requerir
-        try:
-            clave = requerir('GROQ_API_KEY')
-        except SystemExit as e:
-            # `requerir` termina el proceso; aquí debe ser un error normal para que
-            # quien llame pueda usar su plantilla de respaldo.
-            raise RuntimeError(str(e)) from e
-        _cliente = Groq(api_key=clave)
-    return _cliente
+import requests
+
+MODELO_POR_DEFECTO = 'qwen2.5:7b'
+URL_POR_DEFECTO = 'http://localhost:11434'
+# La primera petición carga el modelo en memoria y en CPU puede tardar un par de minutos.
+TIMEOUT_S = 300
 
 
-def generar(prompt: str, *, temperature: float = 0.7, max_tokens: int = 500) -> str:
-    resp = cliente().chat.completions.create(
-        model=MODELO,
-        messages=[{'role': 'user', 'content': prompt}],
-        temperature=temperature,
-        max_tokens=max_tokens,
-    )
-    return resp.choices[0].message.content.strip()
+def _modelo() -> str:
+    return os.environ.get('OLLAMA_MODEL') or MODELO_POR_DEFECTO
+
+
+def _url() -> str:
+    return (os.environ.get('OLLAMA_URL') or URL_POR_DEFECTO).rstrip('/')
+
+
+def generar(prompt: str, *, temperature: float = 0.7, max_tokens: int = 500, json_salida: bool = False) -> str:
+    """Devuelve el texto del modelo. Lanza RuntimeError con un mensaje claro si no puede."""
+    cuerpo = {
+        'model': _modelo(),
+        'messages': [{'role': 'user', 'content': prompt}],
+        'stream': False,
+        'options': {'temperature': temperature, 'num_predict': max_tokens},
+    }
+    if json_salida:
+        cuerpo['format'] = 'json'
+    try:
+        resp = requests.post(f'{_url()}/api/chat', json=cuerpo, timeout=TIMEOUT_S)
+    except requests.ConnectionError as e:
+        raise RuntimeError(f'Ollama no está arrancado en {_url()} (ollama serve)') from e
+    except requests.Timeout as e:
+        raise RuntimeError(f'Ollama no respondió en {TIMEOUT_S}s') from e
+    if resp.status_code == 404:
+        raise RuntimeError(f'Falta el modelo: ollama pull {_modelo()}')
+    if not resp.ok:
+        raise RuntimeError(f'Ollama respondió {resp.status_code}: {resp.text[:200]}')
+    texto = (resp.json().get('message') or {}).get('content', '').strip()
+    if not texto:
+        raise RuntimeError('Ollama devolvió una respuesta vacía')
+    return texto

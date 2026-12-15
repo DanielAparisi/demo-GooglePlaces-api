@@ -19,7 +19,7 @@ from pathlib import Path
 from urllib.parse import quote_plus, urlparse
 
 from core.domain import ciudad_de, limpiar_dato, nombre_comercial, sector_de
-from services.ia import MODELO, groq
+from services.ia import generar
 
 # ── Iconos (SVG de trazo, 24×24) ──────────────────────────────────────────────
 
@@ -277,14 +277,7 @@ Reglas: español de España, tono cercano y profesional, trata al cliente {trato
 No inventes datos verificables: nada de años de experiencia, número de clientes u obras,
 reseñas, premios, certificados, garantías concretas ni precios. Nada de promesas de curación."""
     try:
-        resp = groq().chat.completions.create(
-            model=MODELO,
-            messages=[{'role': 'user', 'content': prompt}],
-            temperature=0.7,
-            max_tokens=900,
-            response_format={'type': 'json_object'},
-        )
-        datos = json.loads(resp.choices[0].message.content)
+        datos = json.loads(generar(prompt, temperature=0.7, max_tokens=900, json_salida=True))
         iconos = tema['iconos']
         servicios = [
             {'titulo': _limpio(s.get('titulo'), 40), 'texto': _limpio(s.get('texto'), 140), 'icono': iconos[i % len(iconos)]}

@@ -1,6 +1,6 @@
 """Guion de llamada en frío para un lead (IA con plantilla de respaldo)."""
 from core.domain import ciudad_de, limpiar_dato, nombre_comercial, sector_de
-from services.ia import MODELO, groq
+from services.ia import generar
 
 
 GANCHOS = {
@@ -45,13 +45,7 @@ Reglas:
 - Sin markdown ni asteriscos, solo texto plano."""
 
     try:
-        resp = groq().chat.completions.create(
-            model=MODELO,
-            messages=[{'role': 'user', 'content': prompt}],
-            temperature=0.7,
-            max_tokens=700,
-        )
-        return resp.choices[0].message.content.strip()
+        return generar(prompt, temperature=0.7, max_tokens=700)
     except Exception as e:  # el guion debe salir aunque la IA falle
         print(f"[guion] IA no disponible ({e}); usando plantilla")
         return _guion_plantilla(sector, nombre_comercial(nombre), ciudad, gancho)

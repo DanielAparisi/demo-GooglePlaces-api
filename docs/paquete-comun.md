@@ -14,7 +14,7 @@ Python instalable: `comun`, en [`app/comun/`](../app/comun/).
 | `leads_csv.py`   | Lectura y escritura del CSV de leads con bloqueo entre procesos                |
 | `envios.py`      | Logs de envíos y texto de baja                                                 |
 | `ficheros.py`    | Escritura atómica de ficheros                                                  |
-| `ia.py`          | Cliente de Groq                                                                |
+| `ia.py`          | Cliente de IA local (Ollama)                                                   |
 | `entorno.py`     | Carga el `.env` de la raíz y `requerir()` para las claves obligatorias         |
 | `rutas.py`       | Rutas de todos los ficheros de datos (CSV, logs, listas…)                      |
 
@@ -58,7 +58,7 @@ Funcionaba, pero tenía cuatro problemas:
 ## Cómo está ahora
 
 - `comun` tiene su propio [`pyproject.toml`](../app/comun/pyproject.toml), que declara su nombre,
-  sus dependencias (pandas y groq) y que `planes.json` forma parte de él.
+  sus dependencias (pandas y requests) y que `planes.json` forma parte de él.
 - Está instalado en el venv del backend en **modo editable**. Esa línea va en
   [`app/backend/requirements.txt`](../app/backend/requirements.txt):
 

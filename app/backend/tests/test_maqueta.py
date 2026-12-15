@@ -46,28 +46,15 @@ def test_whatsapp_solo_para_moviles_espanoles():
 
 
 def test_textos_de_la_ia_se_validan_y_si_vienen_mal_se_usa_el_respaldo(monkeypatch):
-    class Resp:
-        def __init__(self, contenido):
-            self.choices = [type('C', (), {'message': type('M', (), {'content': contenido})()})()]
-
-    def cliente_que_devuelve(contenido):
-        class Cliente:
-            class chat:
-                class completions:
-                    @staticmethod
-                    def create(**_):
-                        return Resp(contenido)
-        return lambda: Cliente
-
     malos = json.dumps({'eslogan': '', 'servicios': [{'titulo': 'Solo uno', 'texto': 'x'}], 'ventajas': []})
-    monkeypatch.setattr(maqueta, 'groq', cliente_que_devuelve(malos))
+    monkeypatch.setattr(maqueta, 'generar', lambda *_, **__: malos)
     html = maqueta.renderizar(lead())
     assert 'Tu coche, en buenas manos' in html and 'Pre-ITV' in html
 
     buenos = json.dumps({'eslogan': 'Mecánica <b>honrada</b>', 'intro': 'En Murcia.',
                          'servicios': [{'titulo': f'Serv {i}', 'texto': 'Frase.'} for i in range(6)],
                          'ventajas': [{'titulo': f'Vent {i}', 'texto': 'Frase.'} for i in range(3)]})
-    monkeypatch.setattr(maqueta, 'groq', cliente_que_devuelve(buenos))
+    monkeypatch.setattr(maqueta, 'generar', lambda *_, **__: buenos)
     html = maqueta.renderizar(lead())
     assert 'Serv 5' in html and 'Vent 2' in html and '<b>honrada</b>' not in html
 

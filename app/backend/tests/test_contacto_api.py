@@ -4,11 +4,11 @@ import pytest
 @pytest.fixture
 def ia_caida(monkeypatch):
     """La IA falla: guion y maqueta deben salir igualmente con sus plantillas."""
-    def falla():
+    def falla(*_, **__):
         raise RuntimeError('sin IA')
 
-    monkeypatch.setattr('services.guion.groq', falla)
-    monkeypatch.setattr('services.maqueta.groq', falla)
+    monkeypatch.setattr('services.guion.generar', falla)
+    monkeypatch.setattr('services.maqueta.generar', falla)
 
 
 def test_guion_usa_plantilla_si_la_ia_falla_y_se_guarda(env, ia_caida):
@@ -22,11 +22,11 @@ def test_guion_usa_plantilla_si_la_ia_falla_y_se_guarda(env, ia_caida):
 
 
 def test_guion_no_pisa_la_seleccion_hecha_mientras_se_generaba(env, monkeypatch):
-    def groq_que_cambia_el_csv():
+    def ia_que_cambia_el_csv(*_, **__):
         env.client.patch('/api/leads/select', json={'ids': [1], 'selected': True})
         raise RuntimeError('sin IA')
 
-    monkeypatch.setattr('services.guion.groq', groq_que_cambia_el_csv)
+    monkeypatch.setattr('services.guion.generar', ia_que_cambia_el_csv)
 
     env.client.post('/api/leads/0/guion')
 

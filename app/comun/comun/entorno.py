@@ -1,7 +1,7 @@
 """Carga de credenciales desde el .env de la raíz del proyecto (sin dependencias).
 
 Se carga al importar el módulo, así que basta con `from comun.entorno import requerir`
-para tener GROQ_API_KEY, LANDING_URL… en `os.environ`.
+para tener LANDING_URL, OLLAMA_MODEL… en `os.environ`.
 """
 import os
 

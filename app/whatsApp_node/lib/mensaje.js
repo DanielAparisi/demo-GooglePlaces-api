@@ -1,20 +1,16 @@
-// Redacción del mensaje: el de la columna 'Mensaje' del CSV, o uno generado con IA
-// (Groq), o una plantilla si la IA falla. Siempre con porfolio y forma de darse de baja.
-const Groq = require('groq-sdk');
+// Redacción del mensaje: el de la columna 'Mensaje' del CSV, o uno generado con IA local
+// (Ollama, gratis), o una plantilla si la IA falla. Siempre con porfolio y forma de darse de baja.
 
 const { ciudadDe, limpiarDato } = require('./dominio');
 
-const MODELO = 'llama-3.3-70b-versatile';
+// Mismo modelo y URL por defecto que app/comun/comun/ia.py
+const MODELO_POR_DEFECTO = 'qwen2.5:7b';
+const URL_POR_DEFECTO = 'http://localhost:11434';
+// La primera petición carga el modelo en memoria y en CPU puede tardar un par de minutos.
+const TIMEOUT_MS = 300_000;
 const PORTFOLIO_URL = 'https://portfolio-techh.netlify.app/';
 // Mismo texto que PIE_BAJA en app/comun/comun/envios.py
 const PIE_BAJA = 'Si no quieres recibir más mensajes, responde "baja" y no volveré a escribirte.';
-
-let cliente = null;
-function groq() {
-    if (!process.env.GROQ_API_KEY) throw new Error('falta GROQ_API_KEY en el .env');
-    cliente ??= new Groq({ apiKey: process.env.GROQ_API_KEY });
-    return cliente;
-}
 
 function prompt(fila) {
     return `Eres un consultor de marketing digital. Escribe un mensaje de WhatsApp corto y profesional en español para contactar a un negocio local que NO tiene página web ni presencia digital.
@@ -63,13 +59,27 @@ async function redactar(fila, generar = generarConIA) {
 }
 
 async function generarConIA(fila) {
-    const resp = await groq().chat.completions.create({
-        model: MODELO,
-        messages: [{ role: 'user', content: prompt(fila) }],
-        temperature: 0.8,
-        max_tokens: 300,
-    });
-    return resp.choices[0].message.content.trim();
+    const modelo = process.env.OLLAMA_MODEL || MODELO_POR_DEFECTO;
+    const url = (process.env.OLLAMA_URL || URL_POR_DEFECTO).replace(/\/+$/, '');
+    let resp;
+    try {
+        resp = await fetch(`${url}/api/chat`, {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({
+                model: modelo,
+                messages: [{ role: 'user', content: prompt(fila) }],
+                stream: false,
+                options: { temperature: 0.8, num_predict: 300 },
+            }),
+            signal: AbortSignal.timeout(TIMEOUT_MS),
+        });
+    } catch (err) {
+        throw new Error(`Ollama no responde en ${url} (¿está arrancado? ollama serve)`, { cause: err });
+    }
+    if (resp.status === 404) throw new Error(`falta el modelo: ollama pull ${modelo}`);
+    if (!resp.ok) throw new Error(`Ollama respondió ${resp.status}`);
+    return ((await resp.json()).message?.content ?? '').trim();
 }
 
 module.exports = { redactar, completar, plantilla, prompt, PIE_BAJA, PORTFOLIO_URL };
