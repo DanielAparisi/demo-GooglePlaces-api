@@ -17,19 +17,47 @@ function anadirBaja(ruta, numero, motivo = 'baja por WhatsApp') {
     fs.writeFileSync(ruta, previo && !previo.endsWith('\n') ? `${previo}\n${linea}` : previo + linea, { mode: 0o600 });
 }
 
-// Procesa un mensaje entrante de whatsapp-web.js. Ignora grupos, estados, mensajes propios y
-// a cualquiera a quien no hayamos escrito nosotros. Devuelve 'baja', 'respuesta' o null.
+// Procesa un mensaje entrante de whatsapp-web.js. Ignora grupos, estados, mensajes propios, a
+// cualquiera a quien no hayamos escrito, lo anterior a nuestro primer mensaje y lo ya
+// registrado. Devuelve 'baja', 'respuesta' o null.
 async function procesarMensaje(msg, log, ficheroBajas) {
     if (msg.fromMe || msg.isStatus || String(msg.from).endsWith('@g.us') || msg.from === 'status@broadcast') return null;
     // WhatsApp usa ids "@lid" que no son el teléfono: el número real está en el contacto.
     const contacto = await msg.getContact();
     const numero = numeroCanonico(contacto?.number || String(msg.from).split('@')[0]);
-    if (!numero || !log.numerosEnviados().has(numero)) return null;
+    if (!numero) return null;
+    log.recargar();
+    const primero = Math.min(...log.datos.enviados
+        .filter(e => numeroCanonico(e.telefono) === numero).map(e => new Date(e.fecha).getTime()));
+    if (!Number.isFinite(primero)) return null; // nunca le hemos escrito
+
+    const id = msg.id?._serialized;
+    if (id && log.datos.respuestas.some(r => r.id === id)) return null;
+    const cuando = msg.timestamp ? msg.timestamp * 1000 : Date.now();
+    if (cuando < primero - 60_000) return null; // conversación anterior a la campaña
 
     const baja = esBaja(msg.body);
-    log.respuesta({ telefono: numero, texto: String(msg.body ?? '').slice(0, 300), baja });
+    log.respuesta({ id, telefono: numero, texto: String(msg.body ?? '').slice(0, 300), baja, fecha: new Date(cuando).toISOString() });
     if (baja) anadirBaja(ficheroBajas, numero);
     return baja ? 'baja' : 'respuesta';
 }
 
-module.exports = { esBaja, anadirBaja, procesarMensaje };
+// Repasa los chats recientes para recoger lo que llegó con el PC apagado o sin nadie
+// escuchando. `alRecibir` se llama por cada respuesta o baja nueva.
+async function recuperar(client, log, ficheroBajas, alRecibir = () => {}) {
+    const desde = Math.min(...log.datos.enviados.map(e => new Date(e.fecha).getTime()));
+    if (!Number.isFinite(desde)) return;
+    for (const chat of await client.getChats()) {
+        if (chat.isGroup || (chat.timestamp ?? 0) * 1000 < desde) continue;
+        try {
+            for (const msg of await chat.fetchMessages({ limit: 20 })) {
+                const tipo = await procesarMensaje(msg, log, ficheroBajas);
+                if (tipo) alRecibir(tipo, msg);
+            }
+        } catch (err) {
+            console.warn(`No se pudo revisar un chat: ${err.message}`);
+        }
+    }
+}
+
+module.exports = { esBaja, anadirBaja, procesarMensaje, recuperar };

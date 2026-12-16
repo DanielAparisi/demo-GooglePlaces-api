@@ -11,5 +11,6 @@ module.exports = {
     LOG_FILE: path.join(ROOT, 'whatsapp_log.json'),
     BAJAS_FILE: path.join(ROOT, 'bajas.txt'),
     QR_FILE: path.join(ROOT, 'qr.png'),
+    SESION_FILE: path.join(ROOT, '.logs', 'whatsapp-sesion.lock'),
     ESTADO_FILE: path.join(ROOT, '.logs', 'semanal-estado.json'),
 };

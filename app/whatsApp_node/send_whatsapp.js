@@ -4,6 +4,7 @@
 //   node send_whatsapp.js --selected-only   → solo los marcados en el panel
 //   node send_whatsapp.js --dry-run         → redacta y muestra los mensajes, no conecta ni envía
 //   node send_whatsapp.js --semanal         → completa los 10 mensajes de la semana (ver scheduler/)
+//   node send_whatsapp.js --escuchar        → solo escucha respuestas y bajas, sin enviar nada
 //   node send_whatsapp.js --semana-json     → imprime el estado de la semana en JSON (lo lee el panel)
 //
 // Nunca escribe dos veces al mismo número (log), ni a quien ha pedido la baja (bajas.txt).
@@ -17,7 +18,8 @@ const { esMovil, numeroCanonico } = require('./lib/dominio');
 const { LogEnvios, cargarBajas, leerCSV, seleccionarPendientes } = require('./lib/envios');
 const { redactar } = require('./lib/mensaje');
 const semanal = require('./lib/semanal');
-const { procesarMensaje } = require('./lib/respuestas');
+const { procesarMensaje, recuperar } = require('./lib/respuestas');
+const sesion = require('./lib/sesion');
 const { mensajeSeguimiento } = require('./lib/seguimiento');
 
 const DELAY_MS = 8000;
@@ -83,16 +85,34 @@ async function enviarTodos(client, log, envios) {
     }
 }
 
-// `ejecutar(client)` hace los envíos una vez conectado; `alFallar(motivo)` avisa si no se llega a conectar.
-function conectar(ejecutar, alFallar = () => {}) {
+// `ejecutar(client, recibidas)` hace el trabajo una vez conectado; `alFallar(motivo)` avisa si
+// no se llega a conectar. En todos los modos se registran las respuestas que vayan llegando.
+async function conectar(ejecutar, { alFallar = () => {}, rol = 'envio', log = new LogEnvios(rutas.LOG_FILE) } = {}) {
+    while (!await sesion.tomar(rutas.SESION_FILE, rol)) {
+        if (rol !== 'escucha') {
+            const motivo = '❌ Ya hay otro envío usando WhatsApp: espera a que termine.';
+            console.error(motivo);
+            alFallar(motivo);
+            process.exit(1);
+        }
+        await sleep(30_000);
+    }
+    process.on('exit', () => sesion.soltar(rutas.SESION_FILE));
+
     // Import aquí: arranca Chromium y no hace falta en --dry-run
     const { Client, LocalAuth } = require('whatsapp-web.js');
     const qrcode = require('qrcode-terminal');
     const QRCode = require('qrcode');
 
-    const client = new Client({ authStrategy: new LocalAuth({ clientId: 'leads-bot' }) });
+    const client = new Client({
+        authStrategy: new LocalAuth({ clientId: 'leads-bot' }),
+        puppeteer: { handleSIGINT: false, handleSIGTERM: false }, // el cierre lo hacemos aquí
+    });
 
+    let cerrando = false;
     const terminar = async (codigo, motivo) => {
+        if (cerrando) return;
+        cerrando = true;
         clearTimeout(limiteQR);
         borrarQR();
         if (motivo) console.error(motivo);
@@ -100,13 +120,32 @@ function conectar(ejecutar, alFallar = () => {}) {
         try { await client.destroy(); } catch { /* ya cerrado */ }
         process.exit(codigo);
     };
+    process.once('SIGTERM', () => terminar(0));
+    process.once('SIGINT', () => terminar(0));
 
     const limiteQR = setTimeout(
         () => terminar(1, `⏱ Nadie ha vinculado WhatsApp en ${QR_TIMEOUT_MS / 60000} min. Vuelve a lanzarlo desde el panel.`),
         QR_TIMEOUT_MS,
     );
 
+    const recibidas = { respuestas: 0, bajas: 0 };
+    const anotar = (tipo, msg) => {
+        recibidas.respuestas++;
+        if (tipo === 'baja') recibidas.bajas++;
+        console.log(`💬 ${tipo === 'baja' ? 'Baja' : 'Respuesta'} de ${msg.from}`);
+        if (rol === 'escucha') semanal.avisar(tipo === 'baja' ? 'Han pedido la baja' : 'Te han respondido', 'Míralo en el panel y en WhatsApp.');
+    };
+    // De uno en uno: así el mismo mensaje no se registra dos veces.
+    let cola = Promise.resolve();
+    const encolar = tarea => (cola = cola.then(tarea).catch(err => console.warn(`No se pudo procesar un mensaje entrante: ${err.message}`)));
+    client.on('message', msg => encolar(async () => {
+        const tipo = await procesarMensaje(msg, log, rutas.BAJAS_FILE);
+        if (tipo) anotar(tipo, msg);
+    }));
+
     client.on('qr', async (qr) => {
+        // La escucha corre sola: sin nadie delante no tiene sentido enseñar un QR.
+        if (rol === 'escucha') return terminar(3, 'WhatsApp no está vinculado: lanza un envío desde el panel y escanea el QR.');
         qrcode.generate(qr, { small: true });
         await QRCode.toFile(rutas.QR_FILE, qr, { width: 400 });
         fs.chmodSync(rutas.QR_FILE, 0o600);
@@ -116,9 +155,10 @@ function conectar(ejecutar, alFallar = () => {}) {
     client.on('ready', async () => {
         clearTimeout(limiteQR);
         borrarQR(); // ya no sirve: que el panel no siga mostrándolo
-        console.log('✅ WhatsApp conectado. Iniciando envíos...\n');
+        console.log('✅ WhatsApp conectado.\n');
         try {
-            await ejecutar(client);
+            await encolar(() => recuperar(client, log, rutas.BAJAS_FILE, anotar));
+            await ejecutar(client, recibidas);
         } catch (err) {
             return terminar(1, `❌ ${err.message}`);
         }
@@ -126,19 +166,26 @@ function conectar(ejecutar, alFallar = () => {}) {
     });
 
     client.on('auth_failure', () =>
-        terminar(1, '❌ Fallo de autenticación. Borra la carpeta .wwebjs_auth y vuelve a intentarlo.'));
+        terminar(rol === 'escucha' ? 3 : 1, '❌ Fallo de autenticación. Borra la carpeta .wwebjs_auth y vuelve a intentarlo.'));
 
     client.on('disconnected', (motivo) =>
         terminar(1, `❌ WhatsApp se ha desconectado (${motivo}). Lo ya enviado está en el log; vuelve a lanzarlo para seguir.`));
 
-    client.initialize();
+    client.initialize().catch(err => terminar(1, `❌ No se pudo abrir WhatsApp: ${err.message}`));
 }
 
 function conectarYEnviar(log, envios) {
-    conectar(async (client) => {
+    return conectar(async (client) => {
         await enviarTodos(client, log, envios);
         console.log(`\nCompletado. ${log.resumen()}`);
-    });
+    }, { log });
+}
+
+// Se queda conectado hasta que un envío le pida la sesión (SIGTERM) o se corte.
+function escuchar() {
+    return conectar(() => new Promise(() => {
+        console.log('Escuchando respuestas y bajas...');
+    }), { rol: 'escucha' });
 }
 
 // ── Lote semanal ──────────────────────────────────────────────────────────────
@@ -179,14 +226,7 @@ async function mainSemanal(dryRun) {
         semanal.avisar('WhatsApp semanal NO enviado', `${motivo} Abre el panel o lanza el envío a mano; mañana se reintenta.`);
     };
     // Se conecta siempre, aunque no toque enviar nada: así se registran las respuestas y las bajas.
-    conectar(async (client) => {
-        let respuestas = 0;
-        let bajas = 0;
-        client.on('message', (msg) => {
-            procesarMensaje(msg, log, rutas.BAJAS_FILE).then((r) => {
-                if (r) { respuestas++; if (r === 'baja') bajas++; console.log(`💬 ${r === 'baja' ? 'Baja' : 'Respuesta'} de ${msg.from}`); }
-            }).catch(err => console.warn(`No se pudo procesar un mensaje entrante: ${err.message}`));
-        });
+    await conectar(async (client, recibidas) => {
         await sleep(SYNC_MS);
 
         const plan = planActual(log);
@@ -208,8 +248,9 @@ async function mainSemanal(dryRun) {
         if (!completo) semanal.avisar('WhatsApp semanal incompleto', `Van ${total}/${semanal.OBJETIVO_SEMANAL}: faltan leads con WhatsApp. Busca más.`);
 
         await sleep(ESCUCHA_MS);
+        const { respuestas, bajas } = recibidas;
         if (respuestas) semanal.avisar('Han respondido a tus mensajes', `${respuestas} respuesta(s)${bajas ? `, ${bajas} baja(s)` : ''}. Míralo en WhatsApp.`);
-    }, falloAviso);
+    }, { alFallar: falloAviso, log });
     return null;
 }
 
@@ -230,6 +271,10 @@ async function main(argv = process.argv.slice(2)) {
     const args = { soloSeleccionados: argv.includes('--selected-only'), dryRun: argv.includes('--dry-run') };
     if (argv.includes('--semana-json')) return semanaJson();
     if (argv.includes('--semanal')) return mainSemanal(args.dryRun);
+    if (argv.includes('--escuchar')) {
+        await escuchar();
+        return null;
+    }
 
     const { log, envios } = await prepararEnvios(args);
     if (envios.length === 0) {
@@ -243,7 +288,7 @@ async function main(argv = process.argv.slice(2)) {
         console.log('Modo --dry-run: no se ha enviado nada.');
         return 0;
     }
-    conectarYEnviar(log, envios);
+    await conectarYEnviar(log, envios);
     return null; // el proceso termina desde los eventos del cliente
 }
 

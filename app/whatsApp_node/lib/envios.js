@@ -8,7 +8,11 @@ const { esMovil, estaSeleccionado, numeroCanonico } = require('./dominio');
 class LogEnvios {
     constructor(ruta) {
         this.ruta = ruta;
-        this.datos = fs.existsSync(ruta) ? JSON.parse(fs.readFileSync(ruta, 'utf8')) : {};
+        this.recargar();
+    }
+
+    recargar() {
+        this.datos = fs.existsSync(this.ruta) ? JSON.parse(fs.readFileSync(this.ruta, 'utf8')) : {};
         this.datos.enviados ??= [];
         this.datos.fallidos ??= [];
         this.datos.respuestas ??= [];
@@ -20,7 +24,9 @@ class LogEnvios {
     }
 
     #registrar(lista, entrada) {
-        this.datos[lista].push({ ...entrada, fecha: new Date().toISOString() });
+        // Se relee: otro proceso (la escucha) ha podido escribir desde que se cargó.
+        this.recargar();
+        this.datos[lista].push({ fecha: new Date().toISOString(), ...entrada });
         escribirAtomico(this.ruta, JSON.stringify(this.datos, null, 2));
     }
 
