@@ -8,7 +8,7 @@ def ia_caida(monkeypatch):
         raise RuntimeError('sin IA')
 
     monkeypatch.setattr('services.guion.generar', falla)
-    monkeypatch.setattr('services.maqueta.generar', falla)
+    monkeypatch.setattr('services.maqueta.textos.generar', falla)
 
 
 def test_guion_usa_plantilla_si_la_ia_falla_y_se_guarda(env, ia_caida):
@@ -55,7 +55,7 @@ def test_maqueta_de_taller_usa_su_tema_y_sin_whatsapp_si_es_fijo(env, ia_caida):
     assert r.status_code == 200
     html = env.client.get(f"/maquetas/{r.json()['maqueta']}").text
     assert '--acento:#1d4ed8' in html and 'Taller mecánico en Murcia' in html
-    assert 'Pide cita' in html and 'Horario de ejemplo' in html
+    assert 'Pide cita' in html and 'Nuestro taller' in html
     assert 'tel:968123456' in html and 'wa.me' not in html
 
 
@@ -63,7 +63,7 @@ def test_maqueta_de_reformas_con_movil_lleva_whatsapp(env, ia_caida):
     html = env.client.get(f"/maquetas/{env.client.post('/api/leads/0/maqueta').json()['maqueta']}").text
 
     assert 'https://wa.me/34612345678' in html and 'class="barra"' in html
-    assert 'Antes y después' in html
+    assert 'Nuestros trabajos' in html
 
 
 def test_maqueta_de_fisio_sin_telefono_enlaza_sus_redes(env, ia_caida):

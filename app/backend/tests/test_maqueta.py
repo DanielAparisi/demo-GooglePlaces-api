@@ -1,5 +1,6 @@
 """Plantilla de maquetas: datos reales, honestidad y escapado (sin IA)."""
 import json
+import re
 
 import pytest
 
@@ -47,14 +48,14 @@ def test_whatsapp_solo_para_moviles_espanoles():
 
 def test_textos_de_la_ia_se_validan_y_si_vienen_mal_se_usa_el_respaldo(monkeypatch):
     malos = json.dumps({'eslogan': '', 'servicios': [{'titulo': 'Solo uno', 'texto': 'x'}], 'ventajas': []})
-    monkeypatch.setattr(maqueta, 'generar', lambda *_, **__: malos)
+    monkeypatch.setattr(maqueta.textos, 'generar', lambda *_, **__: malos)
     html = maqueta.renderizar(lead())
     assert 'Tu coche, en buenas manos' in html and 'Pre-ITV' in html
 
     buenos = json.dumps({'eslogan': 'Mecánica <b>honrada</b>', 'intro': 'En Murcia.',
                          'servicios': [{'titulo': f'Serv {i}', 'texto': 'Frase.'} for i in range(6)],
                          'ventajas': [{'titulo': f'Vent {i}', 'texto': 'Frase.'} for i in range(3)]})
-    monkeypatch.setattr(maqueta, 'generar', lambda *_, **__: buenos)
+    monkeypatch.setattr(maqueta.textos, 'generar', lambda *_, **__: buenos)
     html = maqueta.renderizar(lead())
     assert 'Serv 5' in html and 'Vent 2' in html and '<b>honrada</b>' not in html
 
@@ -64,3 +65,10 @@ def test_pesa_poco_y_no_carga_recursos_externos_salvo_el_mapa():
 
     assert len(html.encode()) < 60_000
     assert 'fonts.googleapis' not in html and '<script' not in html
+
+
+def test_todos_los_sectores_comparten_el_mismo_modelo_de_pagina():
+    modelos = {tuple(re.findall(r'<section class="([^"]+)"(?: id="([^"]+)")?', maqueta.renderizar(lead(**{'Categoría': c}), TEXTOS)))
+               for c in ('Empresa de reformas', 'Taller mecánico', 'Fisioterapia', 'Peluquería')}
+
+    assert len(modelos) == 1

@@ -1,6 +1,6 @@
 ---
 name: maquetas
-description: Guía de patrones de diseño para las maquetas de web que se enseñan a los negocios (app/backend/services/maqueta.py, carpeta maquetas/). Estructura de secciones, sistema visual por sector (reformas, taller, fisioterapia y genérico), uso de los datos reales del lead, textos con IA, imágenes, honestidad, rendimiento y checklist. Úsala siempre que vayas a crear, rediseñar o añadir un sector a las maquetas, cambiar su plantilla o su prompt, o cuando el usuario diga que las maquetas "no convencen", "se ven genéricas" o quiera "maquetas mejores".
+description: Guía de patrones de diseño para las maquetas de web que se enseñan a los negocios (app/backend/services/maqueta/, carpeta maquetas/). Estructura de secciones, sistema visual por sector (reformas, taller, fisioterapia y genérico), uso de los datos reales del lead, textos con IA, imágenes, honestidad, rendimiento y checklist. Úsala siempre que vayas a crear, rediseñar o añadir un sector a las maquetas, cambiar su plantilla o su prompt, o cuando el usuario diga que las maquetas "no convencen", "se ven genéricas" o quiera "maquetas mejores".
 ---
 
 # Maquetas — una web de ejemplo que vende en 5 segundos
@@ -32,8 +32,8 @@ Si falta algo de esto, el resto da igual.
 
 ## 2. Anatomía: el esqueleto común
 
-Todas las maquetas comparten el mismo orden. Lo que cambia por sector son los textos, el color y
-alguna sección concreta (ver sección 4).
+Hay **un único modelo de página**: todas las maquetas tienen las mismas secciones, en el mismo orden.
+Por sector solo cambian los textos, el color y la ilustración. No añadas secciones propias de un sector.
 
 | # | Sección | Contenido | Reglas |
 |---|---------|-----------|--------|
@@ -42,7 +42,7 @@ alguna sección concreta (ver sección 4).
 | 2 | **Hero** | Eslogan (≤ 8 palabras) + "{Sector} en {ciudad}" + 2 botones | Ocupa como mucho el 80 % del alto en móvil. Botón principal = acción del sector (ver 4). |
 | 3 | **Prueba social** | Valoración y nº de reseñas de Google | **Solo si es real**: valoración ≥ 4,0 y ≥ 5 reseñas. Si no, la sección no existe. |
 | 4 | **Servicios** | 4-6 tarjetas: título + 1 frase | Icono SVG por servicio. Lo más pedido primero. |
-| 5 | **Específica del sector** | Antes/después, horario, primera visita… | Ver tabla de sectores. |
+| 5 | **Cómo trabajamos** | 3 pasos | Textos propios del sector. |
 | 6 | **Por qué elegirnos** | 3 ventajas | Promesas de trato, nunca cifras inventadas. |
 | 7 | **Galería** | 3-6 huecos para fotos | Marcados "Aquí irán tus fotos". Ver sección 6. |
 | 8 | **Contacto** | Teléfono, WhatsApp, dirección, mapa | Botones grandes. El formulario es opcional y de demostración. |
@@ -67,7 +67,7 @@ hace más creíble.
 | `Teléfono` | Botón *Llamar*, cabecera, barra fija | `tel:` solo con dígitos y `+`. |
 | `Tipo teléfono` = Móvil | Botón *WhatsApp* | `https://wa.me/34{número}`. Si es fijo, no hay botón de WhatsApp. |
 | `Valoración`, `Reseñas` | Prueba social | Solo con ≥ 4,0 y ≥ 5 reseñas. Formato español: "4,7". |
-| `Horario` | Sección horario | Hoy solo indica si tiene horario en Google: muestra "Consulta nuestro horario" o un horario **marcado como ejemplo**. |
+| `Horario` | No se usa | Solo indica si tiene horario en Google; el modelo no lleva sección de horario. |
 | `Instagram`, `Facebook`… | Pie y contacto | Solo URLs `http(s)` válidas (`safeUrl`). |
 | `Email` | Contacto | Si existe. Nunca inventes uno. |
 
@@ -81,7 +81,7 @@ Seguridad de datos (ya resuelto en `maqueta.py`, mantenlo así):
 
 ## 4. Patrones por sector
 
-Cada sector define **tema visual, acción principal, servicios por defecto y una sección propia**.
+Cada sector define **tema visual, acción principal, servicios y pasos por defecto**.
 Así es como debe quedar la configuración en código (un diccionario por sector, una sola plantilla).
 
 | | Reformas | Taller mecánico | Fisioterapia | Genérico |
@@ -91,12 +91,11 @@ Así es como debe quedar la configuración en código (un diccionario por sector
 | **Fondo** | Piedra cálido `#fafaf9` | Gris frío `#f8fafc` | Blanco roto `#f7faf9` | `#f8fafc` |
 | **Acción principal** | **Pide presupuesto gratis** | **Pide cita** | **Reserva tu cita** | **Llámanos** |
 | **Servicios típicos** | Reformas integrales, cocinas, baños, pintura, fontanería y electricidad, locales | Revisión y mantenimiento, pre-ITV, frenos, neumáticos, diagnosis, aire acondicionado | Fisioterapia deportiva, dolor de espalda, rehabilitación de lesiones, punción seca, masaje terapéutico, suelo pélvico | Los 3-6 de la categoría (IA) |
-| **Sección propia** | **Antes / después** (huecos dobles) y "Zona de trabajo: {ciudad} y alrededores" | **Horario bien visible** y "Trae tu coche: pide cita por WhatsApp" | **Tu primera visita** en 3 pasos (valoración, tratamiento, seguimiento) | — |
 | **Iconos** | Casa, rodillo, llave inglesa | Coche, llave, neumático | Manos, columna, calendario | Tienda, teléfono |
 | **Evitar** | Fotos de lujo irreales | Tono "barato" o de chatarrería | Lenguaje médico que prometa curas | Textos que podrían ser de cualquiera |
 
 **Para añadir un sector nuevo** basta con: claves en `_SECTORES` de `comun/dominio.py`, una
-entrada en el diccionario de temas (colores, acción, servicios, sección propia) y sus textos de
+módulo en `sectores/` (colores, acción, servicios, pasos) con sus textos de
 respaldo. La plantilla no se toca.
 
 ---
