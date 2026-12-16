@@ -1,0 +1,7 @@
+[Unit]
+Description=Copia de seguridad de los datos de leads
+
+[Service]
+Type=oneshot
+WorkingDirectory=@RAIZ@
+ExecStart=@RAIZ@/app/backend/.venv/bin/python -m comun.copias

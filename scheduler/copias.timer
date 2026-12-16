@@ -1,0 +1,10 @@
+[Unit]
+Description=Copia de seguridad diaria de los leads
+
+[Timer]
+OnCalendar=daily
+# Si el PC estaba apagado, la hace al encenderlo
+Persistent=true
+
+[Install]
+WantedBy=timers.target

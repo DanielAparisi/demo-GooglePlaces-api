@@ -1,0 +1,15 @@
+[Unit]
+Description=WhatsApp: escucha respuestas y bajas
+
+[Service]
+Type=simple
+WorkingDirectory=@RAIZ@
+ExecStart=@NODE@ app/whatsApp_node/send_whatsapp.js --escuchar
+# Cuando hay un envío cede la sesión y sale; vuelve a los 2 minutos
+Restart=always
+RestartSec=120
+# 3 = WhatsApp sin vincular: no tiene sentido reintentar hasta que escanees el QR
+RestartPreventExitStatus=3
+
+[Install]
+WantedBy=default.target

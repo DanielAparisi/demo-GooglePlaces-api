@@ -1,24 +1,35 @@
 #!/usr/bin/env bash
-# Instala (o desinstala con --quitar) el temporizador semanal de WhatsApp para tu usuario.
+# Instala (o desinstala con --quitar) las tareas automáticas de tu usuario:
+# copia de seguridad diaria, envío semanal de WhatsApp y escucha de respuestas.
 set -euo pipefail
 RAIZ="$(cd "$(dirname "$0")/.." && pwd)"
 DESTINO="$HOME/.config/systemd/user"
+UNIDADES=(copias.service copias.timer whatsapp-semanal.service whatsapp-semanal.timer whatsapp-escucha.service)
+ACTIVAS=(copias.timer whatsapp-semanal.timer whatsapp-escucha.service)
 
 if [[ "${1:-}" == "--quitar" ]]; then
-  systemctl --user disable --now whatsapp-semanal.timer || true
-  rm -f "$DESTINO"/whatsapp-semanal.{service,timer}
+  systemctl --user disable --now "${ACTIVAS[@]}" || true
+  for u in "${UNIDADES[@]}"; do rm -f "$DESTINO/$u"; done
   systemctl --user daemon-reload
-  echo "Temporizador desinstalado."; exit 0
+  echo "Tareas desinstaladas."; exit 0
 fi
 
 NODE="$(command -v node)" || { echo "No encuentro node" >&2; exit 1; }
-[[ -d "$RAIZ/.wwebjs_auth/session-leads-bot" ]] || echo "⚠ WhatsApp no está vinculado: lanza un envío desde el panel y escanea el QR antes del primer lunes."
+[[ -x "$RAIZ/app/backend/.venv/bin/python" ]] || { echo "Falta el entorno de Python: ejecuta antes ./start.sh" >&2; exit 1; }
 
 mkdir -p "$DESTINO"
-sed -e "s|@RAIZ@|$RAIZ|" -e "s|@NODE@|$NODE|" "$RAIZ/scheduler/whatsapp-semanal.service" > "$DESTINO/whatsapp-semanal.service"
-cp "$RAIZ/scheduler/whatsapp-semanal.timer" "$DESTINO/whatsapp-semanal.timer"
+for u in "${UNIDADES[@]}"; do
+  sed -e "s|@RAIZ@|$RAIZ|g" -e "s|@NODE@|$NODE|g" "$RAIZ/scheduler/$u" > "$DESTINO/$u"
+done
 systemctl --user daemon-reload
-systemctl --user enable --now whatsapp-semanal.timer
-echo "Instalado. Próximo disparo:"; systemctl --user list-timers whatsapp-semanal.timer --no-pager
-echo "Para que corra aunque no tengas sesión abierta: loginctl enable-linger $USER"
-echo "Probar ya (envía de verdad): systemctl --user start whatsapp-semanal.service"
+systemctl --user enable --now copias.timer
+systemctl --user start copias.service   # la primera copia, ya
+
+if [[ -d "$RAIZ/.wwebjs_auth/session-leads-bot" ]]; then
+  systemctl --user enable --now whatsapp-semanal.timer whatsapp-escucha.service
+else
+  echo "⚠ WhatsApp no está vinculado: solo se ha activado la copia de seguridad."
+  echo "  Lanza un envío desde el panel, escanea el QR y vuelve a ejecutar este script."
+fi
+systemctl --user list-timers --no-pager
+echo "Para que corran aunque no tengas sesión abierta: loginctl enable-linger $USER"
