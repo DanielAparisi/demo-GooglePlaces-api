@@ -110,6 +110,16 @@ export function LeadDrawer({ lead, onClose, onGenerate, onMarkCall }: LeadDrawer
           </Section>
         )}
 
+        {lead.respuesta && (
+          <Section title={lead.respuesta.baja ? 'Ha pedido la baja' : 'Te ha respondido por WhatsApp'}>
+            <p className="whitespace-pre-wrap text-sm text-slate-200">«{lead.respuesta.texto || 'Mensaje sin texto'}»</p>
+            <p className="text-xs text-slate-500">
+              {new Date(lead.respuesta.fecha).toLocaleString('es-ES', { dateStyle: 'medium', timeStyle: 'short' })}
+              {lead.respuesta.baja ? ' · no se le volverá a escribir' : ' · marca abajo cómo ha ido'}
+            </p>
+          </Section>
+        )}
+
         {/* Vale para cualquier canal (llamada, WhatsApp, email, Instagram): alimenta la calibración del modelo */}
         <Section title="Resultado del contacto">
           <div className="grid grid-cols-3 gap-1 rounded-lg bg-slate-950/60 p-1 ring-1 ring-inset ring-slate-800">

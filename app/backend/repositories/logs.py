@@ -9,11 +9,17 @@ class SendLogsRepository:
         self._settings = settings
 
     def enviados(self, canal: str) -> list[dict]:
+        return self._lista(canal, 'enviados')
+
+    def respuestas(self, canal: str = 'whatsapp') -> list[dict]:
+        return self._lista(canal, 'respuestas')
+
+    def _lista(self, canal: str, clave: str) -> list[dict]:
         ruta = self._settings.log_file(canal)
         if not ruta.exists():
             return []
         try:
-            return json.loads(ruta.read_text(encoding='utf-8')).get('enviados', [])
+            return json.loads(ruta.read_text(encoding='utf-8')).get(clave, [])
         except json.JSONDecodeError:
             # El script de envío puede estar escribiendo justo ahora: no tumbamos el panel.
             return []

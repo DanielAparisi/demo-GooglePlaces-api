@@ -6,6 +6,9 @@ export interface EnvioSemana {
 }
 
 export interface RespuestaSemana {
+  /** id del lead (null si ya no está en el CSV) y resultado marcado */
+  id: number | null;
+  llamada: string;
   nombre: string;
   baja: boolean;
   texto: string;

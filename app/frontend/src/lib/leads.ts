@@ -48,7 +48,7 @@ export const esMovil = (l: Lead): boolean => l['Tipo teléfono'] === 'Móvil';
 
 // ── Filtros de la vista ───────────────────────────────────────────────────────
 
-export type Filtro = 'todos' | 'prioritarios' | 'whatsapp' | 'llamar' | 'email' | 'interesados';
+export type Filtro = 'todos' | 'prioritarios' | 'whatsapp' | 'llamar' | 'email' | 'respondieron' | 'interesados';
 
 export const FILTROS: { id: Filtro; label: string; incluye: (l: Lead) => boolean }[] = [
   { id: 'todos', label: 'Todos', incluye: () => true },
@@ -56,6 +56,7 @@ export const FILTROS: { id: Filtro; label: string; incluye: (l: Lead) => boolean
   { id: 'whatsapp', label: 'WhatsApp', incluye: esMovil },
   { id: 'llamar', label: 'Por llamar', incluye: esPendienteDeLlamar },
   { id: 'email', label: 'Con email', incluye: (l) => !!l.Email },
+  { id: 'respondieron', label: 'Respondió', incluye: (l) => !!l.respuesta },
   { id: 'interesados', label: 'Interesados', incluye: (l) => l.Llamada === 'Interesado' },
 ];
 
@@ -71,6 +72,7 @@ export function estadoLead(l: Lead): { texto: string; tono: Tono } {
   if (l.Llamada === 'Interesado') return { texto: 'Interesado', tono: 'success' };
   if (l.Llamada === 'No interesado') return { texto: 'Descartado', tono: 'danger' };
   if (l.Llamada === 'No contesta') return { texto: 'No contesta', tono: 'warning' };
+  if (l.respuesta) return l.respuesta.baja ? { texto: 'Baja', tono: 'danger' } : { texto: 'Respondió', tono: 'success' };
   if (l.email_enviado) return { texto: 'Email enviado', tono: 'info' };
   if (esFijoObjetivo(l)) return { texto: 'Por llamar', tono: 'warning' };
   return { texto: 'Nuevo', tono: 'neutral' };

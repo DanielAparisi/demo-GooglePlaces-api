@@ -1,3 +1,4 @@
+import json
 import pytest
 
 def test_listar_devuelve_los_mas_recientes_primero_con_campos_calculados(env):
@@ -149,3 +150,16 @@ def test_alta_manual_funciona_con_un_csv_antiguo_sin_columnas_nuevas(env):
 
     assert env.client.post('/api/leads', json=NUEVO).status_code == 201
     assert 'Fuente' in env.csv.columns
+
+
+def test_la_ultima_respuesta_de_whatsapp_sale_en_el_lead_y_la_baja_no_se_pierde(env):
+    (env.root / 'whatsapp_log.json').write_text(json.dumps({'respuestas': [
+        {'telefono': '34612345678', 'texto': 'stop', 'baja': True, 'fecha': '2026-11-18T10:00:00Z'},
+        {'telefono': '34612345678', 'texto': 'perdona, sí', 'baja': False, 'fecha': '2026-11-19T10:00:00Z'},
+    ]}), encoding='utf-8')
+
+    leads = {l['Nombre del negocio']: l for l in env.client.get('/api/leads').json()}
+
+    assert leads['REFORMAS LEVANTE - Reformas en Cartagena']['respuesta'] == {
+        'fecha': '2026-11-19T10:00:00Z', 'texto': 'perdona, sí', 'baja': True}
+    assert leads['Taller Pepe']['respuesta'] is None

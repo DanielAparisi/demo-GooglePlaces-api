@@ -31,13 +31,25 @@ class LeadsService:
         df = df.where(pd.notnull(df), None)
         registros = df.reset_index().rename(columns={'index': 'id'}).to_dict(orient='records')
         pesos = cargar_pesos(self.pesos_file)
+        respuestas = self._respuestas_por_telefono()
         for r in registros:
             # Se calcula al vuelo: cambia cuando el enriquecido añade email o redes o se recalibra.
             o = puntuar(r, pesos)
             r.update(oportunidad=o['puntuacion'], oportunidad_nivel=o['nivel'], oportunidad_motivos=o['motivos'])
             r['Fuente'] = r.get('Fuente') or 'google'   # los anteriores a la columna salen de Google
+            r['respuesta'] = respuestas.get(telefono_canonico(r.get('Teléfono')))
             r['maqueta_publica'] = self.url_maqueta(r['Maqueta']) if r.get('Maqueta') else None
         return registros[::-1]  # los más recientes primero
+
+    def _respuestas_por_telefono(self) -> dict[str, dict]:
+        """Última respuesta de WhatsApp de cada número. Una baja pesa más que lo que diga después."""
+        ultimas: dict[str, dict] = {}
+        for r in sorted(self.logs.respuestas(), key=lambda r: str(r.get('fecha', ''))):
+            numero = telefono_canonico(r.get('telefono'))
+            if numero:
+                baja = bool(r.get('baja')) or ultimas.get(numero, {}).get('baja', False)
+                ultimas[numero] = {'fecha': r.get('fecha', ''), 'texto': r.get('texto', ''), 'baja': baja}
+        return ultimas
 
     def seleccionar(self, ids: list[int], selected: bool) -> None:
         with self.repo.edit() as df:

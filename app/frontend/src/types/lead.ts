@@ -19,6 +19,8 @@ export interface RawLead {
   oportunidad_motivos?: string[];
   /** Enlace público de la maqueta (si LANDING_URL está configurada y se ha generado). */
   maqueta_publica?: string | null;
+  /** Última respuesta de WhatsApp de este número. */
+  respuesta?: { fecha: string; texto: string; baja: boolean } | null;
   'Nombre del negocio'?: Texto;
   'Categoría'?: Texto;
   'Ubicación'?: Texto;

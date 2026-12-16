@@ -112,7 +112,15 @@ function resumenSemana({ filas, log, bajas, estado = null, ahora = new Date() })
 
     const envios = log.datos.enviados.filter(estaSemana)
         .map(e => ({ nombre: e.nombre, tipo: e.tipo ?? 'inicial', fecha: e.fecha })).sort(masReciente);
+    // El id de un lead es su posición en el CSV (el mismo que usa el panel).
+    const porNumero = new Map();
+    filas.forEach((fila, id) => {
+        const n = numeroCanonico(fila['Teléfono']);
+        if (n && !porNumero.has(n)) porNumero.set(n, { id, llamada: String(fila['Llamada'] ?? '') });
+    });
     const respuestas = log.datos.respuestas.filter(estaSemana).map(r => ({
+        id: porNumero.get(numeroCanonico(r.telefono))?.id ?? null,
+        llamada: porNumero.get(numeroCanonico(r.telefono))?.llamada ?? '',
         nombre: nombres.get(numeroCanonico(r.telefono)) ?? 'Número desconocido', baja: Boolean(r.baja),
         texto: String(r.texto ?? ''), fecha: r.fecha,
     })).sort(masReciente);

@@ -1,7 +1,9 @@
-import { useMemo } from 'react';
+import { useMemo, useState } from 'react';
 import { useApiStatus } from '../../hooks/useApiStatus';
 import { useSemana } from '../../hooks/useSemana';
+import { api } from '../../lib/api';
 import { btn, formatoNumero } from '../../lib/ui';
+import type { LlamadaEstado } from '../../types/lead';
 import type { ResumenSemana } from '../../types/semana';
 import { AppHeader } from '../layout/AppHeader';
 import { RefreshIcon } from '../ui/icons';
@@ -41,7 +43,7 @@ export function avisos(d: ResumenSemana): Aviso[] {
     });
   }
   if (d.respuestas.some((r) => !r.baja)) {
-    lista.push({ tono: 'success', titulo: 'Te han respondido', texto: 'Contesta desde tu WhatsApp y marca el resultado en Leads. Ya no recibirán seguimiento.' });
+    lista.push({ tono: 'success', titulo: 'Te han respondido', texto: 'Contesta desde tu WhatsApp y marca aquí abajo cómo ha ido. Ya no recibirán seguimiento.' });
   }
   if (d.seguimientos.pendientes > 0 && d.seguimientos.hechos < d.seguimientos.cupo) {
     lista.push({ tono: 'info', titulo: 'Seguimientos disponibles', texto: `${plural(d.seguimientos.pendientes, 'lead lleva', 'leads llevan')} 5 días o más sin contestar; se enviarán hasta ${d.seguimientos.cupo - d.seguimientos.hechos} más esta semana.` });
@@ -113,6 +115,30 @@ function Historial({ datos }: { datos: ResumenSemana['historial'] }) {
         <span><span className="mr-1.5 inline-block h-2 w-2 rounded-sm bg-slate-500" />Seguimientos</span>
       </p>
     </section>
+  );
+}
+
+/** Marca el resultado sin salir de la semana: es lo que hace aprender al modelo. */
+function ResultadoRapido({ id, llamada, onGuardado }: { id: number; llamada: string; onGuardado: () => void }) {
+  const [error, setError] = useState(false);
+  if (llamada === 'Interesado' || llamada === 'No interesado') {
+    return <p className="mt-1.5 text-xs text-slate-500">Marcado: {llamada === 'Interesado' ? 'Interesado' : 'Descartado'}</p>;
+  }
+  const marcar = async (estado: LlamadaEstado) => {
+    setError(false);
+    try {
+      await api.setLlamada(id, estado);
+      onGuardado();
+    } catch {
+      setError(true);
+    }
+  };
+  return (
+    <div className="mt-2 flex flex-wrap items-center gap-2">
+      <button type="button" onClick={() => void marcar('Interesado')} className={btn('success', 'sm')}>Interesado</button>
+      <button type="button" onClick={() => void marcar('No interesado')} className={btn('ghost', 'sm')}>Descartado</button>
+      {error && <span role="alert" className="text-xs text-red-300">No se ha guardado, prueba otra vez.</span>}
+    </div>
   );
 }
 
@@ -212,7 +238,7 @@ export default function SemanaApp() {
                   <h2 className="text-sm font-medium text-slate-200">Respuestas</h2>
                 </header>
                 {datos.respuestas.length === 0 ? (
-                  <p className="px-4 py-10 text-center text-sm text-slate-500">Nadie ha respondido todavía esta semana. Solo se registran las respuestas que llegan mientras el envío está conectado.</p>
+                  <p className="px-4 py-10 text-center text-sm text-slate-500">Nadie ha respondido todavía esta semana. Las que llegan con el PC apagado se recogen al volver a conectar.</p>
                 ) : (
                   <ul className="divide-y divide-slate-800/70">
                     {datos.respuestas.map((r, i) => (
@@ -225,6 +251,7 @@ export default function SemanaApp() {
                           </span>
                         </div>
                         {r.texto && <p className="mt-0.5 line-clamp-2 text-xs text-slate-400">«{r.texto}»</p>}
+                        {!r.baja && r.id !== null && <ResultadoRapido id={r.id} llamada={r.llamada} onGuardado={() => void recargar()} />}
                       </li>
                     ))}
                   </ul>
